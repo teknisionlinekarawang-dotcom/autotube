@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
+  <defs>
+    <linearGradient id="oceanBg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#071526" />
+      <stop offset="55%" stop-color="#0C2642" />
+      <stop offset="100%" stop-color="#040A12" />
+    </linearGradient>
+    <radialGradient id="beam" cx="50%" cy="46%" r="50%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.38" />
+      <stop offset="60%" stop-color="#0EA5E9" stop-opacity="0.1" />
+      <stop offset="100%" stop-color="#040A12" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <rect width="1280" height="720" fill="url(#oceanBg)" />
+  <circle cx="640" cy="340" r="380" fill="url(#beam)" />
+  <path d="M0 540 L210 475 L410 530 L640 445 L880 520 L1080 465 L1280 510 L1280 720 L0 720 Z" fill="#061220" />
+  <path d="M0 600 L260 560 L540 615 L810 555 L1100 605 L1280 580 L1280 720 L0 720 Z" fill="#030910" />
+  <g transform="translate(640 315)">
+    <ellipse cx="0" cy="0" rx="118" ry="62" fill="#F59E0B" />
+    <ellipse cx="0" cy="-12" rx="92" ry="38" fill="#FBBF24" />
+    <circle cx="48" cy="-4" r="28" fill="#0F172A" />
+    <circle cx="48" cy="-4" r="20" fill="#7DD3FC" opacity="0.85" />
+    <rect x="-134" y="-14" width="22" height="28" rx="6" fill="#D97706" />
+    <path d="M72 16 L245 140 L245 -30 Z" fill="#38BDF8" opacity="0.22" />
+  </g>
+  <g fill="#F8FAFC" opacity="0.9">
+    <text x="84" y="164" font-family="Outfit, sans-serif" font-weight="700" font-size="68">PALUNG MARIANA</text>
+    <text x="84" y="236" font-family="Outfit, sans-serif" font-weight="700" font-size="56" fill="#F59E0B">10.900 METER</text>
+  </g>
+  <rect x="84" y="264" width="240" height="4" rx="2" fill="#38BDF8" opacity="0.8" />
+  <text x="84" y="304" font-family="JetBrains Mono, monospace" font-size="22" fill="#94A3B8">1.086x TEKANAN ATMOSFER</text>
+</svg>

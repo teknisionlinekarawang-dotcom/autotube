@@ -1,0 +1,386 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Profil pengguna terautentikasi Google untuk menyimpan proyek cloud AutoTube Studio.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID milik pengguna.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Alamat email Google terverifikasi milik pengguna.",
+          "minLength": 3,
+          "maxLength": 320
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Nama tampilan akun Google pengguna.",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "URL avatar profil Google.",
+          "minLength": 0,
+          "maxLength": 512
+        },
+        "activeProjectId": {
+          "type": "string",
+          "description": "ID proyek cloud yang sedang aktif.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "accountPlan": {
+          "type": "string",
+          "enum": ["standard", "plus", "pro"],
+          "description": "Paket akun Google pengguna (standard, plus, atau pro) untuk menyelaraskan kemampuan AI Agent."
+        },
+        "planSource": {
+          "type": "string",
+          "enum": ["claims", "manual", "default"],
+          "description": "Sumber penentuan paket akun Google."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembuatan dokumen profil dari server."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan terakhir dari server."
+        }
+      },
+      "required": ["uid", "email", "displayName", "activeProjectId", "createdAt", "updatedAt"]
+    },
+    "UserProject": {
+      "title": "UserProject",
+      "description": "Proyek cloud AutoTube Studio berisi konfigurasi channel, pengaturan AI, analitik, dan template.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "ID unik proyek.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "UID pemilik proyek.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Nama proyek pengguna.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "activeChannelId": {
+          "type": "string",
+          "description": "ID channel aktif di dalam proyek.",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "onboarded": {
+          "type": "boolean",
+          "description": "Status selesai onboarding proyek."
+        },
+        "channels": {
+          "type": "array",
+          "description": "Daftar profil channel YouTube dalam proyek (maks 25)."
+        },
+        "performance": {
+          "type": "array",
+          "description": "Daftar entri analitik performa video (maks 200)."
+        },
+        "templates": {
+          "type": "array",
+          "description": "Daftar template prompt milik pengguna (maks 100)."
+        },
+        "settings": {
+          "type": "object",
+          "description": "Preferensi model AI, tema, dan bahasa proyek."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp server saat proyek dibuat."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp server saat proyek diperbarui."
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "name",
+        "activeChannelId",
+        "onboarded",
+        "channels",
+        "performance",
+        "templates",
+        "settings",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CalendarItemDoc": {
+      "title": "CalendarItemDoc",
+      "description": "Item rencana konten harian pada kalender proyek di Firestore.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "projectId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "channelId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "date": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 32
+        },
+        "theme": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "workingTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "pillar": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Ide", "Naskah", "Storyboard", "Produksi", "Review", "Terjadwal", "Terbit"],
+          "maxLength": 32
+        },
+        "payload": {
+          "type": "object",
+          "description": "Properti lengkap CalendarItem (potentialReason, potentialScore, competition, sources, overrides, schedule)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "projectId",
+        "channelId",
+        "date",
+        "theme",
+        "workingTitle",
+        "pillar",
+        "status",
+        "payload",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "VideoPackageDoc": {
+      "title": "VideoPackageDoc",
+      "description": "Paket produksi video YouTube lengkap (naskah, metadata, storyboard, subtitle) dalam proyek cloud.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "projectId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "calendarItemId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "channelId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "selectedTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "payload": {
+          "type": "object",
+          "description": "Struktur lengkap VideoPackage (tanpa binary media >120KB agar patuh batas dokumen Firestore 1MB)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "projectId",
+        "calendarItemId",
+        "channelId",
+        "selectedTitle",
+        "payload",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GeneratedAssetDoc": {
+      "title": "GeneratedAssetDoc",
+      "description": "Metadata dan pratinjau ringan aset media AI milik pengguna.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "assetType": {
+          "type": "string",
+          "enum": ["video", "image", "music"],
+          "maxLength": 16
+        },
+        "modelUsed": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "prompt": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 4000
+        },
+        "aspectRatio": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 16
+        },
+        "mimeType": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "dataUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 850000
+        },
+        "lyrics": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 12000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "assetType",
+        "modelUsed",
+        "title",
+        "prompt",
+        "mimeType",
+        "dataUrl",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Dokumen profil pengguna terisolasi (hanya dapat dibaca/ditulis pemilik)."
+    },
+    "/users/{userId}/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/UserProject" },
+      "description": "Proyek cloud AutoTube Studio milik pengguna."
+    },
+    "/users/{userId}/projects/{projectId}/calendarItems/{itemId}": {
+      "schema": { "$ref": "#/entities/CalendarItemDoc" },
+      "description": "Daftar rencana konten harian dalam proyek pengguna."
+    },
+    "/users/{userId}/projects/{projectId}/packages/{packageId}": {
+      "schema": { "$ref": "#/entities/VideoPackageDoc" },
+      "description": "Paket produksi video lengkap dalam proyek pengguna."
+    },
+    "/users/{userId}/assets/{assetId}": {
+      "schema": { "$ref": "#/entities/GeneratedAssetDoc" },
+      "description": "Riwayat aset AI yang dibuat oleh pengguna."
+    }
+  }
+}

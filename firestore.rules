@@ -1,0 +1,331 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default-Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global Hardened Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    // Entity Validation Blueprints (strict keys, types, lengths, identity, timestamps)
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'activeProjectId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'activeProjectId', 'accountPlan', 'planSource', 'createdAt', 'updatedAt'])
+        && data.uid == userId
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 320
+        && data.displayName is string && data.displayName.size() <= 120
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 512))
+        && isValidId(data.activeProjectId)
+        && (!('accountPlan' in data) || data.accountPlan in ['standard', 'plus', 'pro'])
+        && (!('planSource' in data) || data.planSource in ['claims', 'manual', 'default'])
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserProject(data, userId, projectId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'name', 'activeChannelId', 'onboarded',
+          'channels', 'performance', 'templates', 'settings', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'name', 'activeChannelId', 'onboarded',
+          'channels', 'performance', 'templates', 'settings', 'createdAt', 'updatedAt'
+        ])
+        && data.id == projectId
+        && isValidId(data.id)
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.activeChannelId is string && data.activeChannelId.size() <= 128
+        && data.onboarded is bool
+        && data.channels is list && data.channels.size() <= 25
+        && (data.channels.size() == 0 || data.channels[0] is map)
+        && data.performance is list && data.performance.size() <= 200
+        && (data.performance.size() == 0 || data.performance[0] is map)
+        && data.templates is list && data.templates.size() <= 100
+        && (data.templates.size() == 0 || data.templates[0] is map)
+        && data.settings is map
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCalendarStatus(status) {
+      return status in ['Ide', 'Naskah', 'Storyboard', 'Produksi', 'Review', 'Terjadwal', 'Terbit'];
+    }
+
+    function isValidCalendarItem(data, userId, projectId, itemId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'projectId', 'channelId', 'date',
+          'theme', 'workingTitle', 'pillar', 'status', 'payload', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'projectId', 'channelId', 'date',
+          'theme', 'workingTitle', 'pillar', 'status', 'payload', 'createdAt', 'updatedAt'
+        ])
+        && data.id == itemId
+        && isValidId(data.id)
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.projectId == projectId
+        && isValidId(data.projectId)
+        && data.channelId is string && data.channelId.size() >= 1 && data.channelId.size() <= 128
+        && data.date is string && data.date.size() >= 8 && data.date.size() <= 32
+        && data.theme is string && data.theme.size() >= 1 && data.theme.size() <= 300
+        && data.workingTitle is string && data.workingTitle.size() >= 1 && data.workingTitle.size() <= 300
+        && data.pillar is string && data.pillar.size() >= 1 && data.pillar.size() <= 160
+        && isValidCalendarStatus(data.status)
+        && data.payload is map
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVideoPackage(data, userId, projectId, packageId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'projectId', 'calendarItemId', 'channelId',
+          'selectedTitle', 'payload', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'projectId', 'calendarItemId', 'channelId',
+          'selectedTitle', 'payload', 'createdAt', 'updatedAt'
+        ])
+        && data.id == packageId
+        && isValidId(data.id)
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.projectId == projectId
+        && isValidId(data.projectId)
+        && data.calendarItemId is string && data.calendarItemId.size() >= 1 && data.calendarItemId.size() <= 128
+        && data.channelId is string && data.channelId.size() >= 1 && data.channelId.size() <= 128
+        && data.selectedTitle is string && data.selectedTitle.size() >= 1 && data.selectedTitle.size() <= 300
+        && data.payload is map
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGeneratedAsset(data, userId, assetId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'assetType', 'modelUsed', 'title',
+          'prompt', 'mimeType', 'dataUrl', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'assetType', 'modelUsed', 'title',
+          'prompt', 'aspectRatio', 'mimeType', 'dataUrl', 'lyrics', 'createdAt', 'updatedAt'
+        ])
+        && data.id == assetId
+        && isValidId(data.id)
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.assetType in ['video', 'image', 'music']
+        && data.modelUsed is string && data.modelUsed.size() >= 1 && data.modelUsed.size() <= 128
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 240
+        && data.prompt is string && data.prompt.size() <= 4000
+        && (!('aspectRatio' in data) || (data.aspectRatio is string && data.aspectRatio.size() <= 16))
+        && data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 128
+        && data.dataUrl is string && data.dataUrl.size() <= 850000
+        && (!('lyrics' in data) || (data.lyrics is string && data.lyrics.size() <= 12000))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // 1. User Profile (PII isolated strictly to owner; no list access)
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'photoURL', 'activeProjectId', 'accountPlan', 'planSource', 'updatedAt'
+        ]);
+      allow delete: if false;
+
+      // 2. User Cloud Projects
+      match /projects/{projectId} {
+        allow get: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(projectId)
+          && (resource == null || existing().ownerId == request.auth.uid);
+        allow list: if isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(projectId)
+          && isValidUserProject(incoming(), userId, projectId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(projectId)
+          && isValidUserProject(incoming(), userId, projectId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'activeChannelId', 'onboarded',
+            'channels', 'performance', 'templates', 'settings', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(projectId)
+          && existing().ownerId == request.auth.uid;
+
+        // 3. Calendar Items (Master Gate checks parent project ownership)
+        match /calendarItems/{itemId} {
+          allow get: if isOwner(userId)
+            && isValidId(userId)
+            && isValidId(projectId)
+            && isValidId(itemId)
+            && (resource == null || existing().ownerId == request.auth.uid)
+            && exists(/databases/$(database)/documents/users/$(userId)/projects/$(projectId))
+            && get(/databases/$(database)/documents/users/$(userId)/projects/$(projectId)).data.ownerId == request.auth.uid;
+          allow list: if isOwner(userId)
+            && existing().ownerId == request.auth.uid
+            && existing().projectId == projectId;
+          allow create: if isOwner(userId)
+            && isValidId(userId)
+            && isValidId(projectId)
+            && isValidId(itemId)
+            && isValidCalendarItem(incoming(), userId, projectId, itemId)
+            && incoming().createdAt == request.time
+            && incoming().updatedAt == request.time
+            && exists(/databases/$(database)/documents/users/$(userId)/projects/$(projectId))
+            && get(/databases/$(database)/documents/users/$(userId)/projects/$(projectId)).data.ownerId == request.auth.uid;
+          allow update: if isOwner(userId)
+            && isValidId(userId)
+            && isValidId(projectId)
+            && isValidId(itemId)
+            && isValidCalendarItem(incoming(), userId, projectId, itemId)
+            && incoming().id == existing().id
+            && incoming().ownerId == existing().ownerId
+            && incoming().projectId == existing().projectId
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'channelId', 'date', 'theme', 'workingTitle', 'pillar', 'status', 'payload', 'updatedAt'
+            ])
+            && exists(/databases/$(database)/documents/users/$(userId)/projects/$(projectId))
+            && get(/databases/$(database)/documents/users/$(userId)/projects/$(projectId)).data.ownerId == request.auth.uid;
+          allow delete: if isOwner(userId)
+            && isValidId(userId)
+            && isValidId(projectId)
+            && isValidId(itemId)
+            && existing().ownerId == request.auth.uid;
+        }
+
+        // 4. Video Packages (Master Gate checks parent project ownership)
+        match /packages/{packageId} {
+          allow get: if isOwner(userId)
+            && isValidId(userId)
+            && isValidId(projectId)
+            && isValidId(packageId)
+            && (resource == null || existing().ownerId == request.auth.uid)
+            && exists(/databases/$(database)/documents/users/$(userId)/projects/$(projectId))
+            && get(/databases/$(database)/documents/users/$(userId)/projects/$(projectId)).data.ownerId == request.auth.uid;
+          allow list: if isOwner(userId)
+            && existing().ownerId == request.auth.uid
+            && existing().projectId == projectId;
+          allow create: if isOwner(userId)
+            && isValidId(userId)
+            && isValidId(projectId)
+            && isValidId(packageId)
+            && isValidVideoPackage(incoming(), userId, projectId, packageId)
+            && incoming().createdAt == request.time
+            && incoming().updatedAt == request.time
+            && exists(/databases/$(database)/documents/users/$(userId)/projects/$(projectId))
+            && get(/databases/$(database)/documents/users/$(userId)/projects/$(projectId)).data.ownerId == request.auth.uid;
+          allow update: if isOwner(userId)
+            && isValidId(userId)
+            && isValidId(projectId)
+            && isValidId(packageId)
+            && isValidVideoPackage(incoming(), userId, projectId, packageId)
+            && incoming().id == existing().id
+            && incoming().ownerId == existing().ownerId
+            && incoming().projectId == existing().projectId
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'calendarItemId', 'channelId', 'selectedTitle', 'payload', 'updatedAt'
+            ])
+            && exists(/databases/$(database)/documents/users/$(userId)/projects/$(projectId))
+            && get(/databases/$(database)/documents/users/$(userId)/projects/$(projectId)).data.ownerId == request.auth.uid;
+          allow delete: if isOwner(userId)
+            && isValidId(userId)
+            && isValidId(projectId)
+            && isValidId(packageId)
+            && existing().ownerId == request.auth.uid;
+        }
+      }
+
+      // 5. Generated AI Media Assets (Owned directly by userId)
+      match /assets/{assetId} {
+        allow get: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(assetId)
+          && (resource == null || existing().ownerId == request.auth.uid);
+        allow list: if isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(assetId)
+          && isValidGeneratedAsset(incoming(), userId, assetId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(assetId)
+          && isValidGeneratedAsset(incoming(), userId, assetId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().assetType == existing().assetType
+          && incoming().modelUsed == existing().modelUsed
+          && incoming().mimeType == existing().mimeType
+          && incoming().dataUrl == existing().dataUrl
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'prompt', 'lyrics', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(assetId)
+          && existing().ownerId == request.auth.uid;
+      }
+    }
+  }
+}

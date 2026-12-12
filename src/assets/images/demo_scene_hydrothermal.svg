@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
+  <defs>
+    <linearGradient id="ventBg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#050B14" />
+      <stop offset="65%" stop-color="#111C2E" />
+      <stop offset="100%" stop-color="#1E1410" />
+    </linearGradient>
+    <radialGradient id="thermalGlow" cx="50%" cy="62%" r="45%">
+      <stop offset="0%" stop-color="#F97316" stop-opacity="0.5" />
+      <stop offset="55%" stop-color="#EA580C" stop-opacity="0.18" />
+      <stop offset="100%" stop-color="#050B14" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <rect width="1280" height="720" fill="url(#ventBg)" />
+  <circle cx="640" cy="445" r="340" fill="url(#thermalGlow)" />
+  <path d="M510 720 L555 430 L595 360 L640 340 L685 365 L725 445 L770 720 Z" fill="#1C1917" />
+  <path d="M220 720 L310 530 L385 570 L470 720 Z" fill="#0F172A" />
+  <path d="M840 720 L925 510 L1020 560 L1100 720 Z" fill="#0F172A" />
+  <path d="M620 340 Q605 260 635 190 Q665 130 645 60" fill="none" stroke="#FB923C" stroke-width="10" stroke-linecap="round" opacity="0.45" />
+  <path d="M655 345 Q685 270 655 200 Q625 140 660 70" fill="none" stroke="#38BDF8" stroke-width="6" stroke-linecap="round" opacity="0.35" />
+  <g fill="#FDBA74" opacity="0.75">
+    <circle cx="590" cy="295" r="4" />
+    <circle cx="675" cy="245" r="5" />
+    <circle cx="630" cy="180" r="3" />
+    <circle cx="705" cy="310" r="4" />
+  </g>
+  <text x="64" y="660" font-family="JetBrains Mono, monospace" font-size="20" fill="#94A3B8">SCENE 02 · VENTILASI HIDROTERMAL · 380°C</text>
+</svg>

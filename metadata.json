@@ -1,0 +1,10 @@
+{
+  "name": "AutoTube Studio",
+  "description": "Aplikasi perencana dan pembuat paket konten YouTube otomatis harian dengan dukungan riset tren, naskah, storyboard, thumbnail, TTS, subtitle, AI eksternal, dan ekspor produksi.",
+  "requestFramePermissions": [
+    "microphone"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
