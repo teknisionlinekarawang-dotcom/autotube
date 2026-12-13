@@ -84,6 +84,25 @@ export function detectAudioFileExtension(
   return fallback;
 }
 
+export function detectVideoFileExtension(
+  url?: string,
+  fallback: 'mp4' | 'webm' = 'mp4'
+): string {
+  if (!url) return fallback;
+  const mimeMatch = /^data:video\/([^;,\s]+)/i.exec(url);
+  if (mimeMatch) {
+    const sub = mimeMatch[1].toLowerCase();
+    if (sub.includes('webm')) return 'webm';
+    if (sub.includes('quicktime') || sub.includes('mov')) return 'mov';
+    if (sub.includes('mp4')) return 'mp4';
+  }
+  const cleanUrl = url.split('?')[0].toLowerCase();
+  if (cleanUrl.endsWith('.webm')) return 'webm';
+  if (cleanUrl.endsWith('.mov')) return 'mov';
+  if (cleanUrl.endsWith('.mp4') || cleanUrl.endsWith('.m4v')) return 'mp4';
+  return fallback;
+}
+
 export function wrapCanvasLines(
   text: string,
   maxCharsPerLine: number,

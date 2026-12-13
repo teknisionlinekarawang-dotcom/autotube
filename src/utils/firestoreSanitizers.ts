@@ -40,26 +40,62 @@ export function isOversizedDataUrl(val: unknown, maxLen = 120_000): boolean {
   return typeof val === 'string' && val.startsWith('data:') && val.length > maxLen;
 }
 
+export function isBlobMediaUrl(val: unknown): boolean {
+  return typeof val === 'string' && val.startsWith('blob:');
+}
+
+export function isNonPersistableMediaUrl(val: unknown, maxLen = 120_000): boolean {
+  if (typeof val !== 'string') return false;
+  return val.startsWith('blob:') || (val.startsWith('data:') && val.length > maxLen);
+}
+
+export function sanitizePackageBlobUrls(pkg: VideoPackage): VideoPackage {
+  return stripUndefinedDeep({
+    ...pkg,
+    thumbnails: (pkg.thumbnails || []).map((t) => ({
+      ...t,
+      imageUrl: isBlobMediaUrl(t.imageUrl) ? undefined : t.imageUrl,
+    })),
+    scenes: (pkg.scenes || []).map((s) => ({
+      ...s,
+      imageUrl: isBlobMediaUrl(s.imageUrl) ? undefined : s.imageUrl,
+      videoUrl: isBlobMediaUrl(s.videoUrl) ? undefined : s.videoUrl,
+      audioUrl: isBlobMediaUrl(s.audioUrl) ? undefined : s.audioUrl,
+    })),
+    audio: pkg.audio
+      ? {
+          ...pkg.audio,
+          fullAudioUrl: isBlobMediaUrl(pkg.audio.fullAudioUrl)
+            ? undefined
+            : pkg.audio.fullAudioUrl,
+          bgmAudioUrl: isBlobMediaUrl(pkg.audio.bgmAudioUrl)
+            ? undefined
+            : pkg.audio.bgmAudioUrl,
+        }
+      : undefined,
+  });
+}
+
 export function sanitizePackageForFirestore(pkg: VideoPackage): VideoPackage {
   const cloned = stripUndefinedDeep({
     ...pkg,
     thumbnails: (pkg.thumbnails || []).map((t) => ({
       ...t,
-      imageUrl: isOversizedDataUrl(t.imageUrl, 90_000) ? undefined : t.imageUrl,
+      imageUrl: isNonPersistableMediaUrl(t.imageUrl, 90_000) ? undefined : t.imageUrl,
     })),
     scenes: (pkg.scenes || []).map((s) => ({
       ...s,
-      imageUrl: isOversizedDataUrl(s.imageUrl, 60_000) ? undefined : s.imageUrl,
-      videoUrl: isOversizedDataUrl(s.videoUrl, 60_000) ? undefined : s.videoUrl,
-      audioUrl: isOversizedDataUrl(s.audioUrl, 40_000) ? undefined : s.audioUrl,
+      imageUrl: isNonPersistableMediaUrl(s.imageUrl, 60_000) ? undefined : s.imageUrl,
+      videoUrl: isNonPersistableMediaUrl(s.videoUrl, 60_000) ? undefined : s.videoUrl,
+      audioUrl: isNonPersistableMediaUrl(s.audioUrl, 40_000) ? undefined : s.audioUrl,
     })),
     audio: pkg.audio
       ? {
           ...pkg.audio,
-          fullAudioUrl: isOversizedDataUrl(pkg.audio.fullAudioUrl, 60_000)
+          fullAudioUrl: isNonPersistableMediaUrl(pkg.audio.fullAudioUrl, 60_000)
             ? undefined
             : pkg.audio.fullAudioUrl,
-          bgmAudioUrl: isOversizedDataUrl(pkg.audio.bgmAudioUrl, 60_000)
+          bgmAudioUrl: isNonPersistableMediaUrl(pkg.audio.bgmAudioUrl, 60_000)
             ? undefined
             : pkg.audio.bgmAudioUrl,
         }

@@ -1,11 +1,11 @@
-import type { AiTaskKey, AppSettings, TtsEngineId } from '../types';
-import type { GoogleAccountPlan } from './accountPlanTier';
+import type { AiTaskKey, AppSettings, TtsEngineId } from '../types/index.ts';
+import type { GoogleAccountPlan } from './accountPlanTier.ts';
 import {
   resolveActiveExternalProvider,
   resolveBuiltinAgentSelection,
   resolveEffectiveSettings,
   type ActiveExternalProviderPayload,
-} from './aiProviderResolution';
+} from './aiProviderResolution.ts';
 
 export type GeminiTextModelId = AppSettings['textModel'];
 export type GeminiImageModelId = AppSettings['imageModel'];

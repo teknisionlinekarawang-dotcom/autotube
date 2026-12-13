@@ -9,6 +9,7 @@ import {
   RefreshCw,
   SlidersHorizontal,
   Sparkles,
+  Upload,
   Volume2,
 } from 'lucide-react';
 import type {
@@ -40,6 +41,10 @@ import {
   buildNarrationFromScript,
   resolveTtsEngineConfig,
 } from '../utils/ttsNarrationUtils';
+import {
+  parseExternalScriptText,
+  validateMediaFile,
+} from '../utils/mediaUploadUtils';
 import { MediaAndSubtitleTabs } from './package/MediaAndSubtitleTabs';
 import {
   Mp4VideoAssembler,
@@ -900,6 +905,46 @@ export function VideoPackageStudio({
                   )}
                   <span>Generate Audio dari Naskah</span>
                 </button>
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 whitespace-nowrap">
+                  <Upload className="h-3.5 w-3.5 text-rose-600" />
+                  <span>Upload File Naskah</span>
+                  <input
+                    type="file"
+                    accept=".txt,.md,.srt,.vtt"
+                    aria-label="Upload File Naskah Eksternal"
+                    className="sr-only"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0] || null;
+                      e.target.value = '';
+                      if (!file) return;
+                      const check = validateMediaFile(file, 'script');
+                      if (!check.ok) {
+                        onNotify('error', 'Upload Naskah Gagal', check.error);
+                        return;
+                      }
+                      try {
+                        const raw = await file.text();
+                        const parsed = parseExternalScriptText(raw);
+                        if (parsed.segments.length === 0) {
+                          onNotify('error', 'Isi Naskah Kosong', `Tidak ada teks pada "${file.name}".`);
+                          return;
+                        }
+                        onSavePackage({
+                          ...pkg,
+                          script: { segments: parsed.segments },
+                          updatedAt: new Date().toISOString(),
+                        });
+                        onNotify(
+                          'success',
+                          'File Naskah Diimpor',
+                          `${parsed.segments.length} segmen dari "${file.name}" dimuat ke Naskah.`
+                        );
+                      } catch (err: any) {
+                        onNotify('error', 'Gagal membaca file naskah', err?.message);
+                      }
+                    }}
+                  />
+                </label>
                 <button
                   type="button"
                   onClick={regenFullScript}

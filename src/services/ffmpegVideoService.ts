@@ -4,6 +4,7 @@ import type { ChannelProfile, VideoPackage } from '../types';
 import {
   buildVideoAssemblyPlan,
   detectAudioFileExtension,
+  detectVideoFileExtension,
   wrapCanvasLines,
   type TimelineSegmentPlan,
   type VideoAssemblyOptions,
@@ -374,7 +375,8 @@ export async function assemblePackageToMp4(params: {
       let renderedFromVideoClip = false;
       if (seg.videoUrl) {
         try {
-          const rawVidFile = registerTemp(`raw_vid_${i}.mp4`);
+          const vidExt = detectVideoFileExtension(seg.videoUrl, 'mp4');
+          const rawVidFile = registerTemp(`raw_vid_${i}.${vidExt}`);
           const vidBytes = await fetchFile(seg.videoUrl);
           if (vidBytes.byteLength > 0) {
             await ffmpeg.writeFile(rawVidFile, vidBytes);

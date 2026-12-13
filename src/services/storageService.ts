@@ -7,7 +7,10 @@ import type {
   VideoPackage,
 } from '../types';
 import { DEFAULT_SETTINGS } from '../utils/demoData';
-import { sanitizePackageForFirestore } from '../utils/firestoreSanitizers';
+import {
+  sanitizePackageBlobUrls,
+  sanitizePackageForFirestore,
+} from '../utils/firestoreSanitizers';
 
 const KEYS = {
   channels: 'autotube_channels_v1',
@@ -54,7 +57,9 @@ export const storageService = {
   loadWorkspace(): PersistedWorkspace {
     const channels = safeRead<ChannelProfile[]>(KEYS.channels, []);
     const calendarItems = safeRead<CalendarItem[]>(KEYS.calendar, []);
-    const packages = safeRead<VideoPackage[]>(KEYS.packages, []);
+    const packages = safeRead<VideoPackage[]>(KEYS.packages, []).map((pkg) =>
+      sanitizePackageBlobUrls(pkg)
+    );
     const performance = safeRead<PerformanceEntry[]>(KEYS.performance, []);
     const templates = safeRead<PromptTemplate[]>(KEYS.templates, []);
     const settings = {
@@ -86,9 +91,10 @@ export const storageService = {
   },
 
   savePackages(packages: VideoPackage[]) {
-    if (safeWrite(KEYS.packages, packages)) return;
+    const withoutBlobs = packages.map((pkg) => sanitizePackageBlobUrls(pkg));
+    if (safeWrite(KEYS.packages, withoutBlobs)) return;
     // Strip oversized inline data URLs (e.g. multi-MB WAV audio) if browser localStorage quota is full
-    const compacted = packages.map((pkg) => sanitizePackageForFirestore(pkg));
+    const compacted = withoutBlobs.map((pkg) => sanitizePackageForFirestore(pkg));
     safeWrite(KEYS.packages, compacted);
   },
 
