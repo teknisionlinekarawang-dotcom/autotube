@@ -581,7 +581,7 @@ export default function App() {
   const providerHeaderLabel = getGlobalProviderLabel(workspace.settings);
 
   return (
-    <div className="flex min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+    <div className="flex min-h-screen overflow-x-hidden bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
       <Sidebar
         activeNav={activeNav}
         onSelectNav={setActiveNav}
@@ -626,8 +626,8 @@ export default function App() {
       />
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center justify-between gap-4 border-b border-slate-200 bg-white px-4 py-3.5 sm:px-6 dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center gap-3 min-w-0">
+        <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-4 border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:px-6 dark:border-slate-800 dark:bg-slate-900/95">
+          <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
@@ -636,12 +636,12 @@ export default function App() {
             >
               <Menu className="h-5 w-5" />
             </button>
-            <h1 className="font-display truncate text-lg font-bold text-slate-900 dark:text-white">
+            <h1 className="font-display truncate text-base font-bold text-slate-900 sm:text-lg dark:text-white">
               {PAGE_TITLES[activeNav]}
             </h1>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex shrink-0 items-center gap-3">
             {!authLoading && !user && (
               <button
                 type="button"
@@ -661,27 +661,32 @@ export default function App() {
             <button
               type="button"
               onClick={() => setActiveNav('settings')}
-              className="inline-flex items-center gap-2 text-xs font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white whitespace-nowrap shrink-0"
+              className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white whitespace-nowrap"
             >
-              <span>{providerHeaderLabel}</span>
+              <span className="max-w-[150px] truncate sm:max-w-none">{providerHeaderLabel}</span>
               {(workspace.settings.googleAccountPlan === 'plus' ||
                 workspace.settings.googleAccountPlan === 'pro') && (
-                <span
-                  className={`rounded border px-1.5 py-0.5 text-[10px] font-bold uppercase ${
-                    workspace.settings.googleAccountPlan === 'pro'
-                      ? 'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950/50 dark:text-amber-300'
-                      : 'border-sky-300 bg-sky-50 text-sky-800 dark:border-sky-700 dark:bg-sky-950/50 dark:text-sky-300'
-                  }`}
-                >
-                  {workspace.settings.googleAccountPlan.toUpperCase()}
-                </span>
+                <>
+                  <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">
+                    ·
+                  </span>
+                  <span
+                    className={`font-semibold ${
+                      workspace.settings.googleAccountPlan === 'pro'
+                        ? 'text-amber-600 dark:text-amber-400'
+                        : 'text-sky-600 dark:text-sky-400'
+                    }`}
+                  >
+                    {workspace.settings.googleAccountPlan === 'pro' ? 'Pro' : 'Plus'}
+                  </span>
+                </>
               )}
             </button>
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6">
-          <div className="mx-auto max-w-7xl">
+        <main className="min-w-0 flex-1 p-4 sm:p-6">
+          <div className="mx-auto max-w-7xl min-w-0">
             {activeNav === 'today' && (
               <TodayDashboard
                 channel={activeChannel}

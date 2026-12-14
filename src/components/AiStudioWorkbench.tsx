@@ -596,17 +596,15 @@ export function AiStudioWorkbench({
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h4 className="text-sm font-bold text-slate-900 dark:text-white">
-                    {videoMode === 'animate'
-                      ? 'Animasikan Foto menjadi Video'
-                      : 'Generate Video dari Teks'}{' '}
-                    · {resolveVideoProviderSelection(settings).label}
-                  </h4>
-                  <span className="rounded border border-slate-200 bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                  {videoMode === 'animate'
+                    ? 'Animasikan Foto menjadi Video'
+                    : 'Generate Video dari Teks'}{' '}
+                  · {resolveVideoProviderSelection(settings).label} ·{' '}
+                  <span className="font-semibold text-rose-600 dark:text-rose-400">
                     {planProfile.label}
                   </span>
-                </div>
+                </h4>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
                   Ditenagai Gemini Omni Flash via Interactions API. Pilih mode teks atau animasi foto dengan rasio 16:9 (lanskap) atau 9:16 (potret).
                 </p>
@@ -904,12 +902,12 @@ export function AiStudioWorkbench({
             />
 
             {imgSource && (
-              <div className="flex items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 p-2.5 dark:border-slate-700 dark:bg-slate-800/60">
+              <div className="flex items-center gap-3 border-t border-slate-100 pt-3 dark:border-slate-800/80">
                 <img
                   src={imgSource}
                   alt="Gambar sumber untuk diedit"
                   referrerPolicy="no-referrer"
-                  className="h-16 w-28 rounded object-cover border border-slate-200 dark:border-slate-700"
+                  className="h-16 w-28 rounded object-cover"
                 />
                 <div className="flex-1 min-w-0">
                   <p className="text-xs font-semibold text-slate-900 dark:text-white">
@@ -1027,12 +1025,12 @@ export function AiStudioWorkbench({
             />
 
             {musicRefImage && (
-              <div className="flex items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 p-2.5 dark:border-slate-700 dark:bg-slate-800/60">
+              <div className="flex items-center gap-3 border-t border-slate-100 pt-3 dark:border-slate-800/80">
                 <img
                   src={musicRefImage}
                   alt="Gambar inspirasi musik"
                   referrerPolicy="no-referrer"
-                  className="h-14 w-24 rounded object-cover border border-slate-200 dark:border-slate-700"
+                  className="h-14 w-24 rounded object-cover"
                 />
                 <div className="flex-1 min-w-0">
                   <p className="text-xs font-semibold text-slate-900 dark:text-white">
@@ -1156,7 +1154,7 @@ export function AiStudioWorkbench({
             </div>
 
             {transcribeAudioUrl && (
-              <div className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 sm:flex-row sm:items-center dark:border-slate-700 dark:bg-slate-800/60">
+              <div className="flex flex-col gap-2 border-t border-slate-100 pt-3 sm:flex-row sm:items-center dark:border-slate-800/80">
                 <audio controls src={transcribeAudioUrl} className="w-full sm:flex-1" />
                 <button
                   type="button"
@@ -1193,7 +1191,7 @@ export function AiStudioWorkbench({
             </div>
 
             {transcriptText && (
-              <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-700 dark:bg-slate-800/50">
+              <div className="space-y-3 border-t border-slate-200 pt-4 dark:border-slate-800">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-bold text-slate-900 dark:text-white">
                     Hasil Transkripsi ({countWords(transcriptText)} kata)
@@ -1241,7 +1239,7 @@ export function AiStudioWorkbench({
                   rows={5}
                   value={transcriptText}
                   onChange={(e) => setTranscriptText(e.target.value)}
-                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 />
               </div>
             )}

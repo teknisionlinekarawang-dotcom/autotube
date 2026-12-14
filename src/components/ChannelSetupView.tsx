@@ -138,8 +138,8 @@ export function ChannelSetupView({
 
   return (
     <div className="grid gap-6 lg:grid-cols-12">
-      <div className="space-y-3 lg:col-span-4">
-        <div className="flex items-center justify-between">
+      <div className="min-w-0 space-y-3 lg:col-span-4">
+        <div className="flex items-center justify-between gap-2">
           <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
             Daftar Channel
           </h2>
@@ -197,9 +197,9 @@ export function ChannelSetupView({
 
       <form
         onSubmit={handleSubmit}
-        className="space-y-5 rounded-xl border border-slate-200 bg-white p-6 lg:col-span-8 dark:border-slate-800 dark:bg-slate-900"
+        className="min-w-0 space-y-5 rounded-xl border border-slate-200 bg-white p-6 lg:col-span-8 dark:border-slate-800 dark:bg-slate-900"
       >
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-slate-200 pb-4 dark:border-slate-800">
+        <div className="flex flex-col gap-3 border-b border-slate-200 pb-4 xl:flex-row xl:items-center xl:justify-between dark:border-slate-800">
           <div>
             <h3 className="font-display text-lg font-bold text-slate-900 dark:text-white">
               Konfigurasi Profil & Style Bible

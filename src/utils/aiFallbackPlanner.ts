@@ -407,10 +407,12 @@ export function buildTtsFallbackChain(opts: {
   hasGeminiKey: boolean;
   hasExternalTts: boolean;
   pythonReady: boolean;
+  edgeReady?: boolean;
   enableAutoFallback?: boolean;
 }): TtsFallbackCandidate[] {
   const candidates: TtsFallbackCandidate[] = [];
   const seen = new Set<string>();
+  const edgeReady = opts.edgeReady === true;
 
   const push = (c: TtsFallbackCandidate) => {
     const k = `${c.engine}:${c.modelId}`;
@@ -427,7 +429,9 @@ export function buildTtsFallbackChain(opts: {
   ];
 
   // Primary selection
-  if (opts.primaryEngine === 'python') {
+  if (opts.primaryEngine === 'edge_tts') {
+    push({ engine: 'edge_tts', modelId: 'edge-neural-tts', label: 'Edge Neural TTS' });
+  } else if (opts.primaryEngine === 'python') {
     if (opts.pythonReady) {
       push({ engine: 'python', modelId: 'python-tts', label: 'Mesin Python TTS' });
     }
@@ -435,7 +439,7 @@ export function buildTtsFallbackChain(opts: {
     if (opts.hasExternalTts) {
       push({ engine: 'external', modelId: 'external-tts', label: 'Server TTS Eksternal' });
     }
-  } else {
+  } else if (opts.primaryEngine === 'gemini') {
     if (opts.hasGeminiKey) {
       push({
         engine: 'gemini',
@@ -445,14 +449,12 @@ export function buildTtsFallbackChain(opts: {
     }
   }
 
-  if (opts.enableAutoFallback === false) {
+  if (opts.enableAutoFallback === false && opts.primaryEngine !== 'kokoro_js') {
     return candidates;
   }
 
-  // Fallback cascade:
-  // If External failed -> Gemini TTS -> Python TTS
-  // If Gemini failed -> alternate Gemini TTS models -> External (if set) -> Python TTS
-  // If Python failed -> Gemini TTS -> External (if set)
+  // Fallback cascade on server (before client-side Kokoro JS fallback):
+  // Prefer alternate Gemini models (when primary was Gemini or has key), Edge Neural TTS (zero API key, multilingual), External, and Python TTS
   if (opts.hasGeminiKey) {
     for (const gm of geminiPool) {
       push({
@@ -479,7 +481,22 @@ export function buildTtsFallbackChain(opts: {
     });
   }
 
+  if (edgeReady) {
+    push({
+      engine: 'edge_tts',
+      modelId: 'edge-neural-tts',
+      label: 'Edge Neural TTS',
+    });
+  }
+
   return candidates;
+}
+
+export function shouldFallbackToClientKokoro(
+  primaryEngine: TtsEngineId,
+  enableAutoFallback?: boolean
+): boolean {
+  return enableAutoFallback !== false && primaryEngine !== 'kokoro_js';
 }
 
 export function buildMusicFallbackModels(

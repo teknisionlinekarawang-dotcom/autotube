@@ -35,9 +35,12 @@ import {
   alignScriptSegmentsToScenes,
   buildNarrationFromScenes,
   buildNarrationFromScript,
+  KOKORO_VOICE_OPTIONS,
   resolveTtsEngineConfig,
+  type KokoroDtype,
   type PythonTtsLang,
 } from '../../utils/ttsNarrationUtils';
+import type { KokoroSynthesisProgress } from '../../services/kokoroTtsService';
 import {
   applySubtitleCuesToScenes,
   convertUploadedSubtitleContent,
@@ -92,6 +95,9 @@ export function MediaAndSubtitleTabs({
   const [pythonTtsLang, setPythonTtsLang] = useState<PythonTtsLang>(
     settings.pythonTtsLang || 'auto'
   );
+  const [kokoroVoice, setKokoroVoice] = useState<string>(settings.kokoroVoice || 'auto');
+  const [kokoroDtype, setKokoroDtype] = useState<KokoroDtype>(settings.kokoroDtype || 'q8');
+  const [kokoroProgress, setKokoroProgress] = useState<KokoroSynthesisProgress | null>(null);
   const [selectedScriptSeg, setSelectedScriptSeg] = useState<string>('all');
   const [narrationText, setNarrationText] = useState<string>(() => {
     const fromScript = buildNarrationFromScript(pkg.script.segments);
@@ -106,7 +112,9 @@ export function MediaAndSubtitleTabs({
   useEffect(() => {
     if (settings.ttsEngine) setTtsEngine(settings.ttsEngine);
     if (settings.pythonTtsLang) setPythonTtsLang(settings.pythonTtsLang);
-  }, [settings.ttsEngine, settings.pythonTtsLang]);
+    if (settings.kokoroVoice) setKokoroVoice(settings.kokoroVoice);
+    if (settings.kokoroDtype) setKokoroDtype(settings.kokoroDtype);
+  }, [settings.ttsEngine, settings.pythonTtsLang, settings.kokoroVoice, settings.kokoroDtype]);
 
   useEffect(() => {
     const fromScript = buildNarrationFromScript(pkg.script.segments);
@@ -349,10 +357,32 @@ export function MediaAndSubtitleTabs({
     }
   };
 
+  const handleKokoroVoiceChange = (nextVoice: string) => {
+    setKokoroVoice(nextVoice);
+    if (onUpdateSettings) {
+      onUpdateSettings({
+        ...settings,
+        kokoroVoice: nextVoice,
+      });
+    }
+  };
+
+  const handleKokoroDtypeChange = (nextDtype: KokoroDtype) => {
+    setKokoroDtype(nextDtype);
+    if (onUpdateSettings) {
+      onUpdateSettings({
+        ...settings,
+        kokoroDtype: nextDtype,
+      });
+    }
+  };
+
   const effectiveTtsSettings: AppSettings = {
     ...settings,
     ttsEngine,
     pythonTtsLang,
+    kokoroVoice,
+    kokoroDtype,
   };
 
   const handleFillNarrationFromScript = (segValue: string = selectedScriptSeg) => {
@@ -429,6 +459,7 @@ export function MediaAndSubtitleTabs({
         {
           engineOverride: ttsEngine,
           channelLanguage: channel.language,
+          onProgress: setKokoroProgress,
         }
       );
       const next = pkg.scenes.map((s, i) => (i === idx ? { ...s, audioUrl } : s));
@@ -439,6 +470,7 @@ export function MediaAndSubtitleTabs({
       onNotify('error', 'Gagal membuat audio TTS', err?.message);
     } finally {
       setBusyKey(null);
+      setKokoroProgress(null);
     }
   };
 
@@ -489,6 +521,7 @@ export function MediaAndSubtitleTabs({
           {
             engineOverride: ttsEngine,
             channelLanguage: channel.language,
+            onProgress: setKokoroProgress,
           }
         );
         workingScenes = workingScenes.map((item, i) =>
@@ -519,6 +552,7 @@ export function MediaAndSubtitleTabs({
     } finally {
       setBusyKey(null);
       setBatchAudioProgress(null);
+      setKokoroProgress(null);
       batchAudioCancelRef.current = false;
     }
   };
@@ -547,6 +581,7 @@ export function MediaAndSubtitleTabs({
         {
           engineOverride: ttsEngine,
           channelLanguage: channel.language,
+          onProgress: setKokoroProgress,
         }
       );
       onUpdatePackage({
@@ -564,12 +599,13 @@ export function MediaAndSubtitleTabs({
       onNotify(
         'success',
         'Audio Narasi Penuh Selesai',
-        `Dihasilkan oleh ${resolved.label}. File WAV siap diputar atau diunduh.`
+        `Dihasilkan oleh ${resolved.label}. File WAV/audio siap diputar atau diunduh.`
       );
     } catch (err: any) {
       onNotify('error', 'Gagal membuat narasi penuh', err?.message);
     } finally {
       setBusyKey(null);
+      setKokoroProgress(null);
     }
   };
 
@@ -1024,7 +1060,7 @@ export function MediaAndSubtitleTabs({
                 </div>
 
                 {thumb.imageUrl ? (
-                  <div className="overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800">
+                  <div className="overflow-hidden rounded-lg">
                     <img
                       src={thumb.imageUrl}
                       alt={`Thumbnail ${thumb.variant}`}
@@ -1300,46 +1336,57 @@ export function MediaAndSubtitleTabs({
               </div>
             </div>
 
-            <div className="mt-4 grid gap-4 lg:grid-cols-12">
-              <div className="space-y-3 lg:col-span-7">
+            <div className="mt-4 grid gap-6 lg:grid-cols-12">
+              <div className="space-y-4 lg:col-span-7">
                 <div>
                   <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
                     Potongan Narasi
                   </p>
-                  <p className="mt-1 text-sm font-medium text-slate-900 dark:text-white">
+                  <p className="mt-1 text-sm font-medium leading-relaxed text-slate-900 dark:text-white">
                     "{scene.narration}"
                   </p>
                 </div>
-                <p className="text-xs text-slate-600 dark:text-slate-300">
-                  <strong>Visual:</strong> {scene.description} · <strong>Cahaya:</strong>{' '}
-                  {scene.lighting} · <strong>Mood:</strong> {scene.mood}
-                </p>
-                <p className="text-xs text-slate-600 dark:text-slate-300">
-                  <strong>B-Roll:</strong> {scene.broll} · <strong>Transisi:</strong>{' '}
-                  {scene.transition} · <strong>SFX:</strong> {scene.sfx}
-                </p>
 
-                <div className="space-y-2.5 rounded-lg bg-slate-50 p-3 dark:bg-slate-800/60">
+                <div className="space-y-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                  <p>
+                    <strong className="text-slate-800 dark:text-slate-200">Visual:</strong>{' '}
+                    {scene.description} ·{' '}
+                    <strong className="text-slate-800 dark:text-slate-200">Cahaya:</strong>{' '}
+                    {scene.lighting} ·{' '}
+                    <strong className="text-slate-800 dark:text-slate-200">Mood:</strong>{' '}
+                    {scene.mood}
+                  </p>
+                  <p>
+                    <strong className="text-slate-800 dark:text-slate-200">B-Roll:</strong>{' '}
+                    {scene.broll} ·{' '}
+                    <strong className="text-slate-800 dark:text-slate-200">Transisi:</strong>{' '}
+                    {scene.transition} ·{' '}
+                    <strong className="text-slate-800 dark:text-slate-200">SFX:</strong>{' '}
+                    {scene.sfx}
+                  </p>
+                </div>
+
+                <div className="space-y-3 border-t border-slate-100 pt-3 dark:border-slate-800">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="text-[11px] font-bold text-slate-700 dark:text-slate-200">
                         Prompt Gambar (Termasuk Style Bible)
                       </p>
-                      <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
+                      <p className="mt-0.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
                         {scene.imagePrompt}
                       </p>
                     </div>
                     <button
                       type="button"
                       onClick={() => copyText(scene.imagePrompt, 'Prompt gambar')}
-                      className="rounded p-1.5 text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-700 shrink-0"
+                      className="rounded p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"
                       title="Salin prompt gambar"
                     >
                       <Copy className="h-3.5 w-3.5" />
                     </button>
                   </div>
 
-                  <div className="space-y-1.5 border-t border-slate-200 pt-2.5 dark:border-slate-700">
+                  <div className="space-y-1.5 border-t border-slate-100 pt-3 dark:border-slate-800">
                     <div className="flex items-center justify-between gap-2">
                       <label
                         htmlFor={`scene-vid-prompt-${scene.index}`}
@@ -1350,7 +1397,7 @@ export function MediaAndSubtitleTabs({
                       <button
                         type="button"
                         onClick={() => copyText(scene.videoPrompt, 'Prompt video')}
-                        className="rounded p-1 text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-700 shrink-0"
+                        className="rounded p-1 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"
                         title="Salin prompt video"
                       >
                         <Copy className="h-3.5 w-3.5" />
@@ -1370,7 +1417,7 @@ export function MediaAndSubtitleTabs({
                           updatedAt: new Date().toISOString(),
                         });
                       }}
-                      className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs leading-relaxed text-slate-800 focus:border-rose-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                      className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs leading-relaxed text-slate-800 focus:border-rose-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                     />
                     {scene.negativePrompt && (
                       <p className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -1381,8 +1428,8 @@ export function MediaAndSubtitleTabs({
                 </div>
               </div>
 
-              <div className="space-y-3 lg:col-span-5">
-                <div className="space-y-1.5 rounded-lg border border-slate-200 bg-slate-50/70 p-2.5 dark:border-slate-700 dark:bg-slate-800/40">
+              <div className="space-y-4 lg:col-span-5">
+                <div className="space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                     <span className="font-semibold text-slate-800 dark:text-slate-200">
                       Gambar Adegan (Scene {scene.index})
@@ -1433,7 +1480,7 @@ export function MediaAndSubtitleTabs({
                       src={scene.imageUrl}
                       alt={`Scene ${scene.index}`}
                       referrerPolicy="no-referrer"
-                      className="w-full rounded-md border border-slate-200 object-cover aspect-video dark:border-slate-700"
+                      className="aspect-video w-full rounded-lg object-cover"
                     />
                   ) : (
                     <div
@@ -1443,7 +1490,7 @@ export function MediaAndSubtitleTabs({
                         const f = e.dataTransfer.files?.[0] || null;
                         void handleSmartUploadSceneVisual(idx, 'image', f);
                       }}
-                      className="flex aspect-video flex-col items-center justify-center gap-2.5 rounded-md border border-dashed border-slate-300 bg-white p-4 text-center text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-950/40 dark:text-slate-400"
+                      className="flex aspect-video flex-col items-center justify-center gap-2.5 rounded-lg border border-dashed border-slate-300 bg-slate-50/70 p-4 text-center text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-950/40 dark:text-slate-400"
                     >
                       <ImageIcon className="h-5 w-5 text-slate-400" />
                       <span className="max-w-xs text-[11px] leading-relaxed">
@@ -1465,7 +1512,7 @@ export function MediaAndSubtitleTabs({
                           )}
                           <span>Generate Gambar</span>
                         </button>
-                        <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 whitespace-nowrap">
+                        <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 whitespace-nowrap">
                           <Upload className="h-3.5 w-3.5 text-rose-600" />
                           <span>Upload Gambar</span>
                           <input
@@ -1485,7 +1532,7 @@ export function MediaAndSubtitleTabs({
                   )}
                 </div>
 
-                <div className="space-y-1.5 rounded-lg border border-slate-200 bg-slate-50 p-2.5 dark:border-slate-700 dark:bg-slate-800/50">
+                <div className="space-y-2 border-t border-slate-100 pt-3 dark:border-slate-800">
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                     <span className="font-semibold text-slate-800 dark:text-slate-200">
                       Klip Video (Scene {scene.index})
@@ -1543,7 +1590,7 @@ export function MediaAndSubtitleTabs({
                     <video
                       controls
                       src={scene.videoUrl}
-                      className="w-full rounded-md aspect-video bg-black"
+                      className="aspect-video w-full rounded-lg bg-black"
                     />
                   ) : (
                     <div
@@ -1553,7 +1600,7 @@ export function MediaAndSubtitleTabs({
                         const f = e.dataTransfer.files?.[0] || null;
                         void handleSmartUploadSceneVisual(idx, 'video', f);
                       }}
-                      className="flex aspect-video flex-col items-center justify-center gap-2.5 rounded-md border border-dashed border-slate-300 bg-white p-4 text-center text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-950/40 dark:text-slate-400"
+                      className="flex aspect-video flex-col items-center justify-center gap-2.5 rounded-lg border border-dashed border-slate-300 bg-slate-50/70 p-4 text-center text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-950/40 dark:text-slate-400"
                     >
                       <Film className="h-5 w-5 text-slate-400" />
                       <span className="max-w-xs text-[11px] leading-relaxed">
@@ -1575,7 +1622,7 @@ export function MediaAndSubtitleTabs({
                           )}
                           <span>Generate Video</span>
                         </button>
-                        <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 whitespace-nowrap">
+                        <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 whitespace-nowrap">
                           <Upload className="h-3.5 w-3.5 text-rose-600" />
                           <span>Upload Video / Gambar</span>
                           <input
@@ -1595,7 +1642,7 @@ export function MediaAndSubtitleTabs({
                   )}
                 </div>
 
-                <div className="space-y-1.5 rounded-lg border border-slate-200 bg-slate-50/70 p-2.5 dark:border-slate-700 dark:bg-slate-800/40">
+                <div className="space-y-2 border-t border-slate-100 pt-3 dark:border-slate-800">
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                     <span className="font-semibold text-slate-800 dark:text-slate-200">
                       Audio Scene {scene.index}
@@ -1648,24 +1695,25 @@ export function MediaAndSubtitleTabs({
     const resolvedTts = resolveTtsEngineConfig(effectiveTtsSettings, channel.language, ttsEngine);
     const draftWords = countWords(narrationText);
     const draftSec = estimateSpeakingDurationSec(draftWords);
+    const ttsGridColsClass =
+      ttsEngine === 'kokoro_js'
+        ? 'sm:grid-cols-2 lg:grid-cols-5'
+        : ttsEngine === 'python' || ttsEngine === 'edge_tts'
+          ? 'sm:grid-cols-2 lg:grid-cols-4'
+          : 'sm:grid-cols-3';
 
     return (
       <div className="space-y-5">
-        <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4 dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
-                  Generator Voice-Over TTS & Musik Latar
-                </h3>
-                <span className="rounded border border-slate-200 bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                  {resolvedTts.label}
-                </span>
-              </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Pilih mesin Gemini TTS, Mesin Python TTS (Python 3 + FFmpeg), atau server TTS eksternal lalu isi narasi langsung dari Naskah yang dibuat.
+        <div className="space-y-5 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex flex-col gap-3 border-b border-slate-200 pb-4 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800">
+            <div className="min-w-0">
+              <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
+                Generator Voice-Over TTS & Musik Latar
+              </h3>
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                Mesin aktif: <span className="font-semibold text-slate-700 dark:text-slate-200">{resolvedTts.label}</span>
                 {settings.enableAutoFallback !== false &&
-                  ' Auto-Fallback aktif: otomatis beralih ke Mesin Python TTS jika mesin lain gagal.'}
+                  ' · Auto-Fallback aktif ke Edge Neural, Python TTS, atau Kokoro JS.'}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -1700,7 +1748,7 @@ export function MediaAndSubtitleTabs({
             </div>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className={`grid gap-3 ${ttsGridColsClass}`}>
             <div>
               <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
                 Mesin TTS
@@ -1712,15 +1760,54 @@ export function MediaAndSubtitleTabs({
                 className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               >
                 <option value="gemini">Gemini AI TTS</option>
+                <option value="kokoro_js">Kokoro JS (Lokal Browser · Tanpa AI)</option>
+                <option value="edge_tts">Edge Neural TTS (Gratis Multi-Bahasa)</option>
                 <option value="python">Mesin Python TTS (Python 3 + FFmpeg)</option>
                 <option value="external">Server TTS Eksternal (Kokoro / Piper / OpenAI)</option>
               </select>
             </div>
 
-            {ttsEngine === 'python' && (
+            {ttsEngine === 'kokoro_js' && (
+              <>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    Suara Kokoro JS
+                  </label>
+                  <select
+                    aria-label="Suara Kokoro JS"
+                    value={kokoroVoice}
+                    onChange={(e) => handleKokoroVoiceChange(e.target.value)}
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                  >
+                    {KOKORO_VOICE_OPTIONS.map((opt) => (
+                      <option key={opt.id} value={opt.id}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    Kualitas Model Kokoro
+                  </label>
+                  <select
+                    aria-label="Kualitas Model Kokoro"
+                    value={kokoroDtype}
+                    onChange={(e) => handleKokoroDtypeChange(e.target.value as KokoroDtype)}
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                  >
+                    <option value="q8">q8 (Seimbang · ~86 MB)</option>
+                    <option value="q4">q4 (Ringan & Cepat)</option>
+                    <option value="fp32">fp32 (Presisi Penuh)</option>
+                  </select>
+                </div>
+              </>
+            )}
+
+            {(ttsEngine === 'python' || ttsEngine === 'edge_tts') && (
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  Bahasa Python TTS
+                  {ttsEngine === 'edge_tts' ? 'Bahasa Edge Neural TTS' : 'Bahasa Python TTS'}
                 </label>
                 <select
                   aria-label="Bahasa Python TTS"
@@ -1772,84 +1859,95 @@ export function MediaAndSubtitleTabs({
             </div>
           </div>
 
-          {/* Narration Auto-Fill from Created Script */}
-          <div className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/40">
-            <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
-              <div className="flex flex-wrap items-center gap-2">
+          {kokoroProgress && (
+            <div className="flex items-center gap-2.5 rounded-lg bg-sky-50 px-3.5 py-2 text-xs text-sky-900 dark:bg-sky-950/40 dark:text-sky-100">
+              <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-sky-600" />
+              <span className="font-medium">{kokoroProgress.message}</span>
+              {typeof kokoroProgress.progressPct === 'number' && (
+                <span className="ml-auto font-mono text-[11px] font-bold tabular-nums">
+                  {kokoroProgress.progressPct}%
+                </span>
+              )}
+            </div>
+          )}
+
+          <div className="space-y-3 border-t border-slate-100 pt-4 dark:border-slate-800">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
                 <FileText className="h-4 w-4 text-rose-600" />
                 <span className="text-xs font-bold text-slate-900 dark:text-white">
-                  Teks Narasi (Otomatis dari Naskah yang Dibuat)
-                </span>
-                <span className="font-mono text-[11px] tabular-nums text-slate-500 dark:text-slate-400">
-                  {draftWords} kata · ~{draftSec} dtk
+                  Teks Narasi (Otomatis dari Naskah)
                 </span>
               </div>
+              <span className="font-mono text-[11px] tabular-nums text-slate-500 dark:text-slate-400">
+                {draftWords} kata · ~{draftSec} dtk
+              </span>
+            </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                {pkg.script.segments.length > 0 && (
-                  <select
-                    aria-label="Pilih Bagian Naskah"
-                    value={selectedScriptSeg}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setSelectedScriptSeg(val);
-                      handleFillNarrationFromScript(val);
-                    }}
-                    className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-                  >
-                    <option value="all">Semua Segmen Naskah ({pkg.script.segments.length})</option>
-                    {pkg.script.segments.map((seg, i) => (
-                      <option key={seg.id || i} value={String(i)}>
-                        {i + 1}. {seg.title}
-                      </option>
-                    ))}
-                  </select>
-                )}
+            <div className="flex flex-wrap items-center gap-2">
+              {pkg.script.segments.length > 0 && (
+                <select
+                  aria-label="Pilih Bagian Naskah"
+                  value={selectedScriptSeg}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setSelectedScriptSeg(val);
+                    handleFillNarrationFromScript(val);
+                  }}
+                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                >
+                  <option value="all">Semua Segmen Naskah ({pkg.script.segments.length})</option>
+                  {pkg.script.segments.map((seg, i) => (
+                    <option key={seg.id || i} value={String(i)}>
+                      {i + 1}. {seg.title}
+                    </option>
+                  ))}
+                </select>
+              )}
 
+              <button
+                type="button"
+                onClick={() => handleFillNarrationFromScript()}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 whitespace-nowrap"
+              >
+                <Sparkles className="h-3.5 w-3.5 text-rose-600" />
+                <span>Isi dari Naskah</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleFillNarrationFromScenes}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 whitespace-nowrap"
+              >
+                <RefreshCw className="h-3 w-3" />
+                <span>Isi dari Storyboard</span>
+              </button>
+
+              {pkg.scenes.length > 0 && pkg.script.segments.length > 0 && (
                 <button
                   type="button"
-                  onClick={() => handleFillNarrationFromScript()}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 whitespace-nowrap"
+                  onClick={handleSyncScriptToScenes}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 whitespace-nowrap"
                 >
-                  <Sparkles className="h-3.5 w-3.5 text-rose-600" />
-                  <span>Isi dari Naskah</span>
+                  <span>Sinkronkan Naskah → Scene</span>
                 </button>
+              )}
 
-                <button
-                  type="button"
-                  onClick={handleFillNarrationFromScenes}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 whitespace-nowrap"
-                >
-                  <RefreshCw className="h-3 w-3" />
-                  <span>Isi dari Storyboard</span>
-                </button>
-
-                {pkg.scenes.length > 0 && pkg.script.segments.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={handleSyncScriptToScenes}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 whitespace-nowrap"
-                  >
-                    <span>Sinkronkan Naskah → Scene</span>
-                  </button>
-                )}
-
-                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 whitespace-nowrap">
-                  <Upload className="h-3.5 w-3.5 text-rose-600" />
-                  <span>Upload File Teks/SRT</span>
-                  <input
-                    type="file"
-                    accept=".txt,.md,.srt,.vtt"
-                    aria-label="Upload File Teks atau SRT untuk Narasi"
-                    className="sr-only"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0] || null;
-                      e.target.value = '';
-                      void handleUploadNarrationFile(f);
-                    }}
-                  />
-                </label>
-              </div>
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 whitespace-nowrap">
+                <Upload className="h-3.5 w-3.5 text-rose-600" />
+                <span>Upload File Teks/SRT</span>
+                <input
+                  type="file"
+                  accept=".txt,.md,.srt,.vtt"
+                  aria-label="Upload File Teks atau SRT untuk Narasi"
+                  className="sr-only"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0] || null;
+                    e.target.value = '';
+                    void handleUploadNarrationFile(f);
+                  }}
+                />
+              </label>
             </div>
 
             <textarea
@@ -1858,22 +1956,22 @@ export function MediaAndSubtitleTabs({
               value={narrationText}
               onChange={(e) => setNarrationText(e.target.value)}
               placeholder="Teks narasi otomatis terisi dari segmen Naskah Anda. Anda juga dapat mengeditnya sebelum generate audio..."
-              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs leading-relaxed text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-900 focus:border-rose-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
             />
           </div>
 
           {pkg.audio?.fullAudioUrl && (
-            <div className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3.5 sm:flex-row sm:items-center sm:justify-between dark:border-slate-700 dark:bg-slate-800/60">
-              <div className="flex flex-col gap-1.5 flex-1 min-w-0">
+            <div className="flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800">
+              <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                 <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
                   Voice-Over Penuh ({pkg.audio.voiceName || 'Audio Narasi'})
                 </span>
-                <audio controls src={pkg.audio.fullAudioUrl} className="w-full sm:max-w-md h-8" />
+                <audio controls src={pkg.audio.fullAudioUrl} className="h-8 w-full sm:max-w-md" />
               </div>
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex shrink-0 items-center gap-2">
                 <a
                   href={pkg.audio.fullAudioUrl}
-                  download="narasi-penuh.wav"
+                  download={`narasi-penuh.${pkg.audio.fullAudioUrl.startsWith('data:audio/mpeg') || pkg.audio.fullAudioUrl.includes('.mp3') ? 'mp3' : 'wav'}`}
                   className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 whitespace-nowrap"
                 >
                   <Download className="h-3.5 w-3.5" />
@@ -1891,7 +1989,7 @@ export function MediaAndSubtitleTabs({
             </div>
           )}
 
-          <div className="flex flex-col gap-3 rounded-lg border border-amber-200 bg-amber-50/40 p-3.5 sm:flex-row sm:items-center sm:justify-between dark:border-amber-800/60 dark:bg-amber-950/20">
+          <div className="flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800">
             <div className="min-w-0 flex-1">
               <p className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-white">
                 <Music className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
@@ -1905,12 +2003,12 @@ export function MediaAndSubtitleTabs({
               {pkg.audio?.bgmAudioUrl ? (
                 <audio controls src={pkg.audio.bgmAudioUrl} className="mt-2 h-8 w-full sm:max-w-md" />
               ) : (
-                <p className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-400">
+                <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
                   Unggah file musik MP3/WAV/M4A hasil Suno, Udio, atau koleksi audio Anda untuk dicampur ke MP4.
                 </p>
               )}
             </div>
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
               <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 whitespace-nowrap">
                 <Upload className="h-3.5 w-3.5 text-amber-600" />
                 <span>{pkg.audio?.bgmAudioUrl ? 'Ganti Musik' : 'Upload Musik (.MP3/.WAV)'}</span>
@@ -2079,94 +2177,103 @@ export function MediaAndSubtitleTabs({
 
   return (
     <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-slate-200 pb-4 dark:border-slate-800">
-        <div>
-          <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
-            Subtitle Otomatis & Unggahan (.SRT & .VTT)
-          </h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Timing sinkron otomatis mengikuti storyboard atau unggah file .SRT / .VTT dari provider eksternal (Whisper, CapCut, dll).
-          </p>
+      <div className="space-y-3 border-b border-slate-200 pb-4 dark:border-slate-800">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div>
+            <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
+              Subtitle Otomatis & Unggahan (.SRT & .VTT)
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Timing sinkron otomatis mengikuti storyboard atau unggah file .SRT / .VTT dari provider eksternal (Whisper, CapCut, dll).
+            </p>
+          </div>
+          {onUpdateSettings && (
+            <div className="shrink-0">
+              <AiProviderSelector
+                settings={settings}
+                taskKey="storyboard"
+                compact
+                onChange={handleTaskProviderChange}
+              />
+            </div>
+          )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {onUpdateSettings && (
-            <AiProviderSelector
-              settings={settings}
-              taskKey="storyboard"
-              compact
-              onChange={handleTaskProviderChange}
-            />
-          )}
-          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 whitespace-nowrap">
-            <Upload className="h-3.5 w-3.5 text-rose-600" />
-            <span>Upload .SRT / .VTT</span>
-            <input
-              type="file"
-              accept=".srt,.vtt,.txt"
-              aria-label="Upload File Subtitle Utama"
-              className="sr-only"
-              onChange={(e) => {
-                const f = e.target.files?.[0] || null;
-                e.target.value = '';
-                void handleUploadSubtitleFile('primary', f);
-              }}
-            />
-          </label>
-          {Boolean(pkg.subtitles.srt?.trim()) && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 whitespace-nowrap">
+              <Upload className="h-3.5 w-3.5 text-rose-600" />
+              <span>Upload .SRT / .VTT</span>
+              <input
+                type="file"
+                accept=".srt,.vtt,.txt"
+                aria-label="Upload File Subtitle Utama"
+                className="sr-only"
+                onChange={(e) => {
+                  const f = e.target.files?.[0] || null;
+                  e.target.value = '';
+                  void handleUploadSubtitleFile('primary', f);
+                }}
+              />
+            </label>
+            {Boolean(pkg.subtitles.srt?.trim()) && (
+              <button
+                type="button"
+                onClick={handleSyncSubtitleToScenes}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800 whitespace-nowrap"
+              >
+                <Sparkles className="h-3.5 w-3.5 text-rose-600" />
+                <span>Terapkan ke Scene</span>
+              </button>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={translateLang}
+              onChange={(e) => setTranslateLang(e.target.value)}
+              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+            >
+              <option value="Inggris">Inggris</option>
+              <option value="Jepang">Jepang</option>
+              <option value="Korea">Korea</option>
+              <option value="Arab">Arab</option>
+              <option value="Spanyol">Spanyol</option>
+            </select>
             <button
               type="button"
-              onClick={handleSyncSubtitleToScenes}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800 whitespace-nowrap"
+              onClick={handleTranslateSubtitles}
+              disabled={busyKey === 'translate-sub'}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-60 dark:bg-slate-100 dark:text-slate-900 whitespace-nowrap"
             >
-              <Sparkles className="h-3.5 w-3.5 text-rose-600" />
-              <span>Terapkan ke Scene</span>
+              {busyKey === 'translate-sub' ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Languages className="h-3.5 w-3.5" />
+              )}
+              <span>Terjemahkan</span>
             </button>
-          )}
-          <select
-            value={translateLang}
-            onChange={(e) => setTranslateLang(e.target.value)}
-            className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-          >
-            <option value="Inggris">Inggris</option>
-            <option value="Jepang">Jepang</option>
-            <option value="Korea">Korea</option>
-            <option value="Arab">Arab</option>
-            <option value="Spanyol">Spanyol</option>
-          </select>
-          <button
-            type="button"
-            onClick={handleTranslateSubtitles}
-            disabled={busyKey === 'translate-sub'}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-60 dark:bg-slate-100 dark:text-slate-900 whitespace-nowrap"
-          >
-            {busyKey === 'translate-sub' ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Languages className="h-3.5 w-3.5" />
-            )}
-            <span>Terjemahkan</span>
-          </button>
-          <button
-            type="button"
-            onClick={() =>
-              triggerBlobDownload(new Blob([pkg.subtitles.srt], { type: 'text/plain' }), 'subtitle.srt')
-            }
-            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
-          >
-            <Download className="h-3.5 w-3.5" />
-            <span>.SRT</span>
-          </button>
-          <button
-            type="button"
-            onClick={() =>
-              triggerBlobDownload(new Blob([pkg.subtitles.vtt], { type: 'text/vtt' }), 'subtitle.vtt')
-            }
-            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
-          >
-            <Download className="h-3.5 w-3.5" />
-            <span>.VTT</span>
-          </button>
+            <button
+              type="button"
+              onClick={() =>
+                triggerBlobDownload(new Blob([pkg.subtitles.srt], { type: 'text/plain' }), 'subtitle.srt')
+              }
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>.SRT</span>
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                triggerBlobDownload(new Blob([pkg.subtitles.vtt], { type: 'text/vtt' }), 'subtitle.vtt')
+              }
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>.VTT</span>
+            </button>
+          </div>
         </div>
       </div>
 

@@ -47,6 +47,10 @@ import {
   hasUnsavedSettingsChanges,
   mergeExternalSettingsSync,
 } from '../utils/settingsDraft';
+import {
+  KOKORO_VOICE_OPTIONS,
+  type KokoroDtype,
+} from '../utils/ttsNarrationUtils';
 import { AiProviderSelector } from './AiProviderSelector';
 
 interface SettingsViewProps {
@@ -206,6 +210,7 @@ export function SettingsView({
       if (status.models.length > 0) {
         setDraftSettings((prev) => {
           const shouldAutoPick =
+            refresh &&
             prev.followGoogleAccountPlan !== false &&
             prev.googleAccountPlan &&
             !prev.builtinAgentModel;
@@ -667,7 +672,7 @@ export function SettingsView({
         </div>
 
         {/* Google Account Plan & AI Agent Alignment */}
-        <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3.5 dark:border-slate-800 dark:bg-slate-800/40">
+        <div className="space-y-3.5 border-b border-slate-200 pb-5 dark:border-slate-800">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="space-y-0.5">
               <h3 className="flex items-center gap-2 font-display text-sm font-bold text-slate-900 dark:text-white">
@@ -711,8 +716,8 @@ export function SettingsView({
                   onClick={() => handleSelectAccountPlan(planKey)}
                   className={`flex flex-col items-start gap-1.5 rounded-xl border p-3.5 text-left transition-colors ${
                     isSelected
-                      ? 'border-rose-600 bg-white shadow-sm dark:border-rose-500 dark:bg-slate-900'
-                      : 'border-slate-200 bg-white/60 hover:bg-white dark:border-slate-700 dark:bg-slate-900/50 dark:hover:bg-slate-900'
+                      ? 'border-rose-600 bg-rose-50/40 dark:border-rose-500 dark:bg-rose-950/20'
+                      : 'border-slate-200 bg-white hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900/50 dark:hover:bg-slate-800/60'
                   }`}
                 >
                   <div className="flex w-full items-center justify-between gap-2">
@@ -720,12 +725,12 @@ export function SettingsView({
                       {info.label}
                     </span>
                     <span
-                      className={`rounded border px-1.5 py-0.5 text-[10px] font-bold uppercase ${
+                      className={`text-[11px] font-bold ${
                         planKey === 'pro'
-                          ? 'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950/50 dark:text-amber-300'
+                          ? 'text-amber-700 dark:text-amber-400'
                           : planKey === 'plus'
-                            ? 'border-sky-300 bg-sky-50 text-sky-800 dark:border-sky-700 dark:bg-sky-950/50 dark:text-sky-300'
-                            : 'border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                            ? 'text-sky-700 dark:text-sky-400'
+                            : 'text-slate-500 dark:text-slate-400'
                       }`}
                     >
                       {info.shortLabel}
@@ -856,6 +861,8 @@ export function SettingsView({
               className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             >
               <option value="gemini">Gemini AI TTS (Suara Ekspresif AI)</option>
+              <option value="kokoro_js">Kokoro JS (Neural TTS Lokal Browser · Tanpa AI)</option>
+              <option value="edge_tts">Edge Neural TTS (Gratis Multi-Bahasa · Tanpa API Key)</option>
               <option value="python">Mesin Python TTS (Python 3 + FFmpeg · Tanpa Kuota)</option>
               <option value="external">Server TTS Eksternal (Kokoro / Piper / OpenAI TTS)</option>
             </select>
@@ -881,6 +888,53 @@ export function SettingsView({
                 <option value="gemini-3.8-flash-tts">gemini-3.8-flash-tts (Suara & Podcast)</option>
               </select>
             </div>
+          )}
+
+          {draftSettings.ttsEngine === 'kokoro_js' && (
+            <>
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Suara Kokoro JS (Lokal Browser)
+                </label>
+                <select
+                  aria-label="Suara Kokoro JS Default"
+                  value={draftSettings.kokoroVoice || 'auto'}
+                  onChange={(e) =>
+                    setDraftSettings((prev) => ({
+                      ...prev,
+                      kokoroVoice: e.target.value,
+                    }))
+                  }
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                >
+                  {KOKORO_VOICE_OPTIONS.map((opt) => (
+                    <option key={opt.id} value={opt.id}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Kuantisasi Model Kokoro JS
+                </label>
+                <select
+                  aria-label="Kuantisasi Model Kokoro JS"
+                  value={draftSettings.kokoroDtype || 'q8'}
+                  onChange={(e) =>
+                    setDraftSettings((prev) => ({
+                      ...prev,
+                      kokoroDtype: e.target.value as KokoroDtype,
+                    }))
+                  }
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                >
+                  <option value="q8">q8 (Seimbang · ~86 MB, Rekomendasi)</option>
+                  <option value="q4">q4 (Ringan & Cepat)</option>
+                  <option value="fp32">fp32 (Presisi Penuh · WebGPU)</option>
+                </select>
+              </div>
+            </>
           )}
 
           {draftSettings.ttsEngine === 'python' && (
@@ -929,7 +983,7 @@ export function SettingsView({
             />
           </div>
 
-          <div className="flex items-end pb-1.5">
+          <div className="sm:col-span-2 lg:col-span-3 border-t border-slate-100 pt-3 dark:border-slate-800/80">
             <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300">
               <input
                 type="checkbox"
@@ -948,7 +1002,7 @@ export function SettingsView({
         </div>
 
         {draftSettings.ttsEngine === 'external' && (
-          <div className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4 sm:grid-cols-2 lg:grid-cols-4 dark:border-slate-800 dark:bg-slate-800/40">
+          <div className="grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-2 lg:grid-cols-4 dark:border-slate-800/80">
             <div>
               <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
                 Base URL Server TTS
@@ -1021,7 +1075,7 @@ export function SettingsView({
         )}
 
         {/* Smart Routing & Auto-Fallback Controls */}
-        <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3 dark:border-slate-800 dark:bg-slate-800/40">
+        <div className="border-t border-slate-200 pt-5 space-y-3 dark:border-slate-800">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
               <h3 className="font-display text-sm font-bold text-slate-900 dark:text-white">
@@ -1031,15 +1085,21 @@ export function SettingsView({
                 Aplikasi secara otomatis menyesuaikan model AI terbaik untuk tiap tahap produksi dan mengalihkan model saat terjadi gangguan atau limit.
               </p>
             </div>
-            <span className="rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 whitespace-nowrap">
+            <span
+              className={`text-xs font-semibold whitespace-nowrap ${
+                draftSettings.enableAutoFallback !== false
+                  ? 'text-emerald-700 dark:text-emerald-400'
+                  : 'text-slate-500 dark:text-slate-400'
+              }`}
+            >
               {draftSettings.enableAutoFallback !== false
-                ? 'Auto-Fallback & Python TTS Aktif'
+                ? 'Auto-Fallback & TTS Offline Aktif'
                 : 'Auto-Fallback Nonaktif'}
             </span>
           </div>
 
-          <div className="grid gap-3 md:grid-cols-2">
-            <label className="flex items-start gap-2.5 rounded-lg border border-slate-200 bg-white p-3 text-xs dark:border-slate-700 dark:bg-slate-900/70">
+          <div className="grid gap-4 md:grid-cols-2">
+            <label className="flex items-start gap-2.5 text-xs">
               <input
                 type="checkbox"
                 aria-label="Penyesuaian Model Cerdas per Tugas"
@@ -1062,7 +1122,7 @@ export function SettingsView({
               </span>
             </label>
 
-            <label className="flex items-start gap-2.5 rounded-lg border border-slate-200 bg-white p-3 text-xs dark:border-slate-700 dark:bg-slate-900/70">
+            <label className="flex items-start gap-2.5 text-xs">
               <input
                 type="checkbox"
                 aria-label="Auto-Fallback Lintas Model dan Python TTS"
@@ -1077,10 +1137,10 @@ export function SettingsView({
               />
               <span className="space-y-0.5">
                 <span className="block font-semibold text-slate-900 dark:text-white">
-                  Auto-Fallback lintas model & pengalihan otomatis ke Mesin Python TTS
+                  Auto-Fallback lintas model, Python TTS & Kokoro JS Lokal
                 </span>
                 <span className="block text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
-                  Jika model utama gagal atau timeout, tugas otomatis dialihkan ke model/provider cadangan yang sehat; tugas TTS dialihkan ke Mesin Python TTS.
+                  Jika model AI gagal atau sedang tidak dapat digunakan, tugas dialihkan ke provider cadangan; tugas TTS dialihkan ke Mesin Python TTS, Edge Neural, atau Kokoro JS langsung di browser.
                 </span>
               </span>
             </label>
@@ -1114,7 +1174,7 @@ export function SettingsView({
             )}
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
             {(Object.keys(AI_TASK_LABELS) as AiTaskKey[]).map((taskKey) => {
               const hasOverride =
                 Boolean(draftSettings.taskProviderOverrides?.[taskKey]) &&
@@ -1131,7 +1191,7 @@ export function SettingsView({
               return (
                 <div
                   key={taskKey}
-                  className="flex flex-col gap-1.5 rounded-lg border border-slate-200 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-800/40"
+                  className="flex flex-col gap-1.5 border-b border-slate-100 pb-3 dark:border-slate-800/70"
                 >
                   <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
                     {AI_TASK_LABELS[taskKey]}
@@ -1175,10 +1235,10 @@ export function SettingsView({
               </p>
             </div>
             <span
-              className={`rounded-md border px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap ${
+              className={`text-xs font-semibold whitespace-nowrap ${
                 builtinStatus?.configured
-                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
-                  : 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200'
+                  ? 'text-emerald-700 dark:text-emerald-400'
+                  : 'text-amber-700 dark:text-amber-400'
               }`}
             >
               {builtinStatus?.configured

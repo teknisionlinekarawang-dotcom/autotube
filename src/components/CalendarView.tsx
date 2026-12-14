@@ -170,108 +170,116 @@ export function CalendarView({
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-5 lg:flex-row lg:items-center lg:justify-between dark:border-slate-800 dark:bg-slate-900">
-        <div>
-          <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
-            Kalender Konten Harian
-          </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Seret item antar tanggal untuk menjadwalkan ulang. Riset memakai Google Search & anti-duplikasi.
-          </p>
+      <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
+              Kalender Konten Harian
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Seret item antar tanggal untuk menjadwalkan ulang. Riset memakai Google Search & anti-duplikasi.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {onUpdateSettings && (
+              <AiProviderSelector
+                settings={settings}
+                taskKey="calendar"
+                compact
+                onChange={(pid) =>
+                  onUpdateSettings(withTaskProviderOverride(settings, 'calendar', pid))
+                }
+              />
+            )}
+
+            <div className="flex items-center rounded-lg bg-slate-100 p-1 dark:bg-slate-800">
+              <button
+                type="button"
+                onClick={() => setViewMode('calendar')}
+                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium whitespace-nowrap ${
+                  viewMode === 'calendar'
+                    ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white'
+                    : 'text-slate-600 dark:text-slate-300'
+                }`}
+              >
+                <Calendar className="h-3.5 w-3.5" />
+                <span>Bulanan</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('list')}
+                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium whitespace-nowrap ${
+                  viewMode === 'list'
+                    ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white'
+                    : 'text-slate-600 dark:text-slate-300'
+                }`}
+              >
+                <List className="h-3.5 w-3.5" />
+                <span>Daftar</span>
+              </button>
+            </div>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {onUpdateSettings && (
-            <AiProviderSelector
-              settings={settings}
-              taskKey="calendar"
-              compact
-              onChange={(pid) =>
-                onUpdateSettings(withTaskProviderOverride(settings, 'calendar', pid))
-              }
-            />
-          )}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 dark:border-slate-800/80">
+          <div className="flex flex-wrap items-center gap-2">
+            {onOpenCustomPlanner && (
+              <button
+                type="button"
+                onClick={() => onOpenCustomPlanner('', false)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-rose-300 bg-rose-50/70 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100/70 dark:border-rose-800 dark:bg-rose-950/30 dark:text-rose-200 dark:hover:bg-rose-950/50 whitespace-nowrap"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                <span>Rencana Video Kustom</span>
+              </button>
+            )}
 
-          <div className="flex items-center rounded-lg bg-slate-100 p-1 dark:bg-slate-800">
             <button
               type="button"
-              onClick={() => setViewMode('calendar')}
-              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium whitespace-nowrap ${
-                viewMode === 'calendar'
-                  ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white'
-                  : 'text-slate-600 dark:text-slate-300'
-              }`}
+              onClick={handleAddManual}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800 whitespace-nowrap"
             >
-              <Calendar className="h-3.5 w-3.5" />
-              <span>Bulanan</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('list')}
-              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium whitespace-nowrap ${
-                viewMode === 'list'
-                  ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white'
-                  : 'text-slate-600 dark:text-slate-300'
-              }`}
-            >
-              <List className="h-3.5 w-3.5" />
-              <span>Daftar</span>
+              <Plus className="h-3.5 w-3.5" />
+              <span>Tambah Manual</span>
             </button>
           </div>
 
-          {onOpenCustomPlanner && (
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => onOpenCustomPlanner('', false)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-rose-300 bg-rose-50/70 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100/70 dark:border-rose-800 dark:bg-rose-950/30 dark:text-rose-200 dark:hover:bg-rose-950/50 whitespace-nowrap"
+              disabled={generatingDays !== null}
+              onClick={() => handleGenerate(7)}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-60 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-200 whitespace-nowrap"
             >
-              <Sparkles className="h-3.5 w-3.5" />
-              <span>Rencana Video Kustom</span>
+              {generatingDays === 7 ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <CalendarPlus className="h-3.5 w-3.5" />
+              )}
+              <span>{generatingDays === 7 && generateProgressLabel ? generateProgressLabel : 'Generate 7 Hari'}</span>
             </button>
-          )}
 
-          <button
-            type="button"
-            onClick={handleAddManual}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800 whitespace-nowrap"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            <span>Tambah Manual</span>
-          </button>
-
-          <button
-            type="button"
-            disabled={generatingDays !== null}
-            onClick={() => handleGenerate(7)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-60 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-200 whitespace-nowrap"
-          >
-            {generatingDays === 7 ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <CalendarPlus className="h-3.5 w-3.5" />
-            )}
-            <span>{generatingDays === 7 && generateProgressLabel ? generateProgressLabel : 'Generate 7 Hari'}</span>
-          </button>
-
-          <button
-            type="button"
-            disabled={generatingDays !== null}
-            onClick={() => handleGenerate(30)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-60 whitespace-nowrap"
-          >
-            {generatingDays === 30 ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <CalendarPlus className="h-3.5 w-3.5" />
-            )}
-            <span>{generatingDays === 30 && generateProgressLabel ? generateProgressLabel : 'Generate 30 Hari'}</span>
-          </button>
+            <button
+              type="button"
+              disabled={generatingDays !== null}
+              onClick={() => handleGenerate(30)}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-60 whitespace-nowrap"
+            >
+              {generatingDays === 30 ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <CalendarPlus className="h-3.5 w-3.5" />
+              )}
+              <span>{generatingDays === 30 && generateProgressLabel ? generateProgressLabel : 'Generate 30 Hari'}</span>
+            </button>
+          </div>
         </div>
       </div>
 
       {viewMode === 'calendar' ? (
         <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-          <div className="mb-4 flex items-center justify-between">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <input
               type="month"
               value={selectedMonth}
@@ -283,7 +291,7 @@ export function CalendarView({
             </span>
           </div>
 
-          <div className="grid grid-cols-7 gap-2 text-center text-xs font-semibold text-slate-500 dark:text-slate-400 pb-2">
+          <div className="hidden grid-cols-7 gap-2 pb-2 text-center text-xs font-semibold text-slate-500 sm:grid dark:text-slate-400">
             <span>Sen</span>
             <span>Sel</span>
             <span>Rab</span>

@@ -28,8 +28,13 @@ import {
 import {
   pickSmartImageModel,
   resolveSmartTaskExecutionPlan,
+  shouldFallbackToClientKokoro,
 } from '../utils/aiFallbackPlanner';
 import { resolveTtsEngineConfig } from '../utils/ttsNarrationUtils';
+import {
+  synthesizeWithKokoroJs,
+  type KokoroSynthesisProgress,
+} from './kokoroTtsService';
 import { parseModelsPayload } from '../utils/modelDiscovery';
 import {
   AsyncPacedQueue,
@@ -1301,10 +1306,12 @@ Gunakan bahasa ${channel.language}.`,
   async getTtsEngineStatus(): Promise<{
     pythonReady: boolean;
     ffmpegReady: boolean;
+    edgeTtsReady?: boolean;
+    kokoroJsReady?: boolean;
     pythonVersion?: string;
   }> {
     const res = await fetch('/api/ai/tts/status');
-    if (!res.ok) return { pythonReady: false, ffmpegReady: false };
+    if (!res.ok) return { pythonReady: false, ffmpegReady: false, kokoroJsReady: true };
     return res.json();
   },
 
@@ -1317,6 +1324,7 @@ Gunakan bahasa ${channel.language}.`,
     options?: {
       engineOverride?: TtsEngineId;
       channelLanguage?: string;
+      onProgress?: (progress: KokoroSynthesisProgress) => void;
     }
   ): Promise<string> {
     const resolved = resolveTtsEngineConfig(
@@ -1332,38 +1340,99 @@ Gunakan bahasa ${channel.language}.`,
         : settings.ttsModel || 'gemini-3.8-flash-lite-tts';
     const enableAutoFallback = settings.enableAutoFallback !== false;
 
-    const res = await aiMediaQueue.enqueue(() =>
-      postJson<{
-        audioUrl: string;
-        engineUsed?: string;
-        modelUsed?: string;
-        fallbackUsed?: boolean;
-        fallbackFrom?: string;
-      }>(
-        '/api/ai/tts',
-        {
+    const callServerTts = async (serverEngine: Exclude<TtsEngineId, 'kokoro_js'>) => {
+      const res = await aiMediaQueue.enqueue(() =>
+        postJson<{
+          audioUrl: string;
+          engineUsed?: string;
+          modelUsed?: string;
+          fallbackUsed?: boolean;
+          fallbackFrom?: string;
+        }>(
+          '/api/ai/tts',
+          {
+            text,
+            voiceName,
+            style,
+            speed,
+            model: smartTtsModel,
+            engine: serverEngine,
+            lang: resolved.lang,
+            enableAutoFallback,
+            externalTts: resolved.externalBaseUrl
+              ? {
+                  baseUrl: resolved.externalBaseUrl,
+                  apiKey: resolved.externalApiKey,
+                  model: resolved.externalModel,
+                  voice: resolved.externalVoice || voiceName,
+                }
+              : undefined,
+          },
+          { timeoutMs: 185_000, maxRetries: 1 }
+        )
+      );
+      return res;
+    };
+
+    if (resolved.engine === 'kokoro_js') {
+      try {
+        const kokoroRes = await synthesizeWithKokoroJs({
           text,
           voiceName,
-          style,
+          preferredKokoroVoice: settings.kokoroVoice,
           speed,
-          model: smartTtsModel,
-          engine: resolved.engine,
-          lang: resolved.lang,
-          enableAutoFallback,
-          externalTts: resolved.externalBaseUrl
-            ? {
-                baseUrl: resolved.externalBaseUrl,
-                apiKey: resolved.externalApiKey,
-                model: resolved.externalModel,
-                voice: resolved.externalVoice || voiceName,
-              }
-            : undefined,
+          dtype: settings.kokoroDtype || 'q8',
+          onProgress: options?.onProgress,
+        });
+        return kokoroRes.audioUrl;
+      } catch (kokoroErr) {
+        if (!enableAutoFallback) {
+          throw kokoroErr;
+        }
+        const serverRes = await callServerTts('edge_tts');
+        emitFallbackIfUsed(
+          {
+            fallbackUsed: true,
+            fallbackFrom: resolved.label,
+            modelUsed: serverRes.modelUsed || serverRes.engineUsed || 'Server TTS',
+          },
+          'tts'
+        );
+        return serverRes.audioUrl;
+      }
+    }
+
+    try {
+      const res = await callServerTts(resolved.engine);
+      emitFallbackIfUsed(res, 'tts');
+      return res.audioUrl;
+    } catch (serverErr) {
+      if (!shouldFallbackToClientKokoro(resolved.engine, enableAutoFallback)) {
+        throw serverErr;
+      }
+      options?.onProgress?.({
+        stage: 'loading_model',
+        message: 'TTS server/AI tidak tersedia — mengalihkan ke Kokoro JS lokal di browser...',
+        progressPct: 10,
+      });
+      const kokoroRes = await synthesizeWithKokoroJs({
+        text,
+        voiceName,
+        preferredKokoroVoice: settings.kokoroVoice,
+        speed,
+        dtype: settings.kokoroDtype || 'q8',
+        onProgress: options?.onProgress,
+      });
+      emitFallbackIfUsed(
+        {
+          fallbackUsed: true,
+          fallbackFrom: resolved.label,
+          modelUsed: `Kokoro JS (${kokoroRes.voiceUsed})`,
         },
-        { timeoutMs: 185_000, maxRetries: 1 }
-      )
-    );
-    emitFallbackIfUsed(res, 'tts');
-    return res.audioUrl;
+        'tts'
+      );
+      return kokoroRes.audioUrl;
+    }
   },
 
   async generateImageStudioAsset(opts: {

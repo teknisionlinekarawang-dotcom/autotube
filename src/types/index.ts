@@ -267,7 +267,7 @@ export type AiTaskKey =
   | 'analytics'
   | 'channel';
 
-export type TtsEngineId = 'gemini' | 'python' | 'external';
+export type TtsEngineId = 'gemini' | 'kokoro_js' | 'edge_tts' | 'python' | 'external';
 
 export interface AppSettings {
   textModel:
@@ -288,6 +288,8 @@ export interface AppSettings {
     | 'gemini-3.8-flash-lite-tts'
     | 'gemini-3.8-flash-tts';
   pythonTtsLang?: 'auto' | 'id' | 'en' | 'ms' | 'ar' | 'ja' | 'ko';
+  kokoroVoice?: string;
+  kokoroDtype?: 'q8' | 'q4' | 'fp32';
   externalTtsBaseUrl?: string;
   externalTtsApiKey?: string;
   externalTtsModel?: string;

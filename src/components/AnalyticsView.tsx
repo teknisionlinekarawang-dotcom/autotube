@@ -164,7 +164,7 @@ export function AnalyticsView({
       </div>
 
       <div className="grid gap-6 lg:grid-cols-12">
-        <div className="rounded-xl border border-slate-200 bg-white p-5 lg:col-span-7 dark:border-slate-800 dark:bg-slate-900">
+        <div className="min-w-0 rounded-xl border border-slate-200 bg-white p-5 lg:col-span-7 dark:border-slate-800 dark:bg-slate-900">
           <h3 className="mb-4 flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
             <BarChart3 className="h-4 w-4 text-rose-600" />
             <span>Perbandingan Tayangan Video</span>
@@ -174,7 +174,7 @@ export function AnalyticsView({
               Belum ada metrik video yang dicatat.
             </div>
           ) : (
-            <div className="h-72 w-full">
+            <div className="h-72 w-full min-w-0">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={chartData}>
                   <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.2} />
@@ -190,7 +190,7 @@ export function AnalyticsView({
 
         <form
           onSubmit={handleAdd}
-          className="space-y-3 rounded-xl border border-slate-200 bg-white p-5 lg:col-span-5 dark:border-slate-800 dark:bg-slate-900"
+          className="min-w-0 space-y-3 rounded-xl border border-slate-200 bg-white p-5 lg:col-span-5 dark:border-slate-800 dark:bg-slate-900"
         >
           <h3 className="text-sm font-bold text-slate-900 dark:text-white">Catat Data Performa</h3>
           <div>
@@ -269,11 +269,11 @@ export function AnalyticsView({
           <p className="text-xs leading-relaxed text-slate-700 dark:text-slate-200">
             {insights.summaryInsight}
           </p>
-          <div className="grid gap-4 md:grid-cols-3">
+          <div className="grid divide-y divide-slate-200 border-t border-slate-200 pt-2 md:grid-cols-3 md:divide-x md:divide-y-0 dark:divide-slate-800 dark:border-slate-800">
             {insights.nextVideoIdeas.map((idea, idx) => (
               <div
                 key={idx}
-                className="rounded-lg border border-slate-200 p-3.5 text-xs dark:border-slate-800"
+                className="py-3 text-xs md:px-4 md:first:pl-0 md:last:pr-0"
               >
                 <p className="font-mono text-[11px] text-rose-600 dark:text-rose-400">
                   {idea.pillar} · Skor {idea.potentialScore}

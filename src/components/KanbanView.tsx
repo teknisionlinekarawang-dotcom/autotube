@@ -58,7 +58,7 @@ export function KanbanView({
         </div>
       </div>
 
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-7">
+      <div className="grid gap-3 sm:grid-cols-2 lg:flex lg:items-stretch lg:overflow-x-auto lg:pb-2">
         {PRODUCTION_STATUSES.map((status) => {
           const colItems = filtered.filter((i) => i.status === status);
           return (
@@ -71,7 +71,7 @@ export function KanbanView({
                   setDraggedId(null);
                 }
               }}
-              className="flex min-h-72 flex-col rounded-xl border border-slate-200 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-900/60"
+              className="flex min-h-72 flex-col rounded-xl border border-slate-200 bg-slate-50/70 p-3 lg:w-64 lg:shrink-0 dark:border-slate-800 dark:bg-slate-900/60"
             >
               <div className="mb-3 flex items-center justify-between border-b border-slate-200 pb-2 dark:border-slate-800">
                 <h3 className="text-xs font-bold text-slate-800 dark:text-slate-200">{status}</h3>

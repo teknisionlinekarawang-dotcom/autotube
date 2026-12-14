@@ -8,6 +8,7 @@ import { spawn, spawnSync } from 'child_process';
 import { fileURLToPath } from 'url';
 import { WebSocketServer, WebSocket } from 'ws';
 import { GoogleGenAI, LiveServerMessage, Modality } from '@google/genai';
+import { EdgeTTS } from 'edge-tts-universal';
 import { requireAuth, type AuthRequest } from './src/middleware/auth.ts';
 import {
   deleteGeneratedAssetForUser,
@@ -42,6 +43,7 @@ import {
   buildTtsFallbackChain,
   type TextFallbackCandidate,
 } from './src/utils/aiFallbackPlanner.ts';
+import { mapVoiceToEdgeVoice } from './src/utils/ttsNarrationUtils.ts';
 import { normalizeAudioMimeType, parseDataUrl } from './src/utils/dataUrl.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -1645,8 +1647,50 @@ async function startServer() {
     };
   };
 
+  const runEdgeTtsSynthesis = async (opts: {
+    text: string;
+    lang: string;
+    voiceName: string;
+    speed: string;
+  }): Promise<{ audioUrl: string; mimeType: string; modelUsed: string }> => {
+    const allowedLangs = ['id', 'en', 'ms', 'ar', 'ja', 'ko'] as const;
+    const resolvedLang = (allowedLangs.includes(opts.lang as any) ? opts.lang : 'id') as
+      | 'id'
+      | 'en'
+      | 'ms'
+      | 'ar'
+      | 'ja'
+      | 'ko';
+    const edgeVoice = mapVoiceToEdgeVoice(resolvedLang, opts.voiceName);
+    const rate = opts.speed === 'lambat' ? '-15%' : opts.speed === 'cepat' ? '+16%' : '+0%';
+
+    const tts = new EdgeTTS(opts.text, edgeVoice, { rate });
+    const result = await Promise.race([
+      tts.synthesize(),
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error('Edge Neural TTS tidak merespons (timeout 7 detik).')), 7_000)
+      ),
+    ]);
+
+    const arrBuf = await result.audio.arrayBuffer();
+    const buf = Buffer.from(arrBuf);
+    if (!buf || buf.length < 64) {
+      throw new Error('Edge Neural TTS mengembalikan audio kosong.');
+    }
+
+    return {
+      audioUrl: `data:audio/mpeg;base64,${buf.toString('base64')}`,
+      mimeType: 'audio/mpeg',
+      modelUsed: edgeVoice,
+    };
+  };
+
   app.get('/api/ai/tts/status', (_req, res) => {
-    return res.json(checkPythonTtsCapabilities());
+    return res.json({
+      ...checkPythonTtsCapabilities(),
+      edgeTtsReady: true,
+      kokoroJsReady: true,
+    });
   });
 
   app.post('/api/ai/tts', async (req, res) => {
@@ -1670,12 +1714,18 @@ async function startServer() {
 
       const caps = checkPythonTtsCapabilities();
       const hasExternal = Boolean(externalTts?.baseUrl?.trim());
+      const normalizedPrimaryEngine =
+        engine === 'python' || engine === 'external' || engine === 'edge_tts'
+          ? engine
+          : 'gemini';
+
       const ttsChain = buildTtsFallbackChain({
-        primaryEngine: engine === 'python' || engine === 'external' ? engine : 'gemini',
+        primaryEngine: normalizedPrimaryEngine,
         primaryGeminiModel: String(model || 'gemini-3.8-flash-lite-tts'),
         hasGeminiKey: hasGeminiKey(),
         hasExternalTts: hasExternal,
         pythonReady: caps.pythonReady && caps.ffmpegReady,
+        edgeReady: normalizedPrimaryEngine === 'edge_tts',
         enableAutoFallback,
       });
 
@@ -1687,7 +1737,7 @@ async function startServer() {
           });
         }
         return res.status(400).json({
-          error: 'Tidak ada mesin TTS aktif (Gemini key / Server Eksternal / Python 3) yang tersedia.',
+          error: 'Tidak ada mesin TTS server aktif (Gemini / Edge / Eksternal / Python 3) yang tersedia.',
         });
       }
 
@@ -1701,19 +1751,37 @@ async function startServer() {
       const chosenVoice = allowedVoices.includes(voiceName) ? voiceName : 'Kore';
 
       const primaryRequestedLabel =
-        engine === 'python'
-          ? 'Mesin Python TTS'
-          : engine === 'external'
-            ? 'Server TTS Eksternal'
-            : `Gemini TTS (${model})`;
+        normalizedPrimaryEngine === 'edge_tts'
+          ? 'Edge Neural TTS'
+          : normalizedPrimaryEngine === 'python'
+            ? 'Mesin Python TTS'
+            : normalizedPrimaryEngine === 'external'
+              ? 'Server TTS Eksternal'
+              : `Gemini TTS (${model})`;
 
       let lastErr: unknown;
       for (let idx = 0; idx < ttsChain.length; idx++) {
         const step = ttsChain[idx];
-        const fallbackUsed =
-          idx > 0 || step.engine !== (engine === 'python' || engine === 'external' ? engine : 'gemini');
+        const fallbackUsed = idx > 0 || step.engine !== normalizedPrimaryEngine;
 
         try {
+          if (step.engine === 'edge_tts') {
+            const edgeRes = await runEdgeTtsSynthesis({
+              text: cleanText,
+              lang: String(lang || 'id'),
+              voiceName: String(voiceName || 'Kore'),
+              speed: String(speed || 'normal'),
+            });
+            return res.json({
+              audioUrl: edgeRes.audioUrl,
+              mimeType: edgeRes.mimeType,
+              engineUsed: 'edge_tts',
+              modelUsed: edgeRes.modelUsed,
+              fallbackUsed,
+              ...(fallbackUsed ? { fallbackFrom: primaryRequestedLabel } : {}),
+            });
+          }
+
           if (step.engine === 'python') {
             const pyRes = await runPythonTtsSynthesis({
               text: cleanText,

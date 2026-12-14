@@ -204,15 +204,15 @@ export function TodayDashboard({
       </form>
 
       <div className="grid gap-6 lg:grid-cols-3">
-        <div className="rounded-xl border border-slate-200 bg-white p-5 lg:col-span-2 dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center justify-between gap-2 pb-4 border-b border-slate-200 dark:border-slate-800">
+        <div className="min-w-0 rounded-xl border border-slate-200 bg-white p-5 lg:col-span-2 dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex items-center justify-between gap-2 border-b border-slate-200 pb-4 dark:border-slate-800">
             <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
               Antrean Produksi Terdekat
             </h3>
             <button
               type="button"
               onClick={() => onNavigate('calendar')}
-              className="text-xs font-semibold text-rose-600 hover:underline dark:text-rose-400 whitespace-nowrap"
+              className="text-xs font-semibold text-rose-600 hover:underline dark:text-rose-400 whitespace-nowrap shrink-0"
             >
               Lihat Kalender Lengkap
             </button>
@@ -232,13 +232,13 @@ export function TodayDashboard({
                 return (
                   <div
                     key={item.id}
-                    className="flex flex-col gap-3 py-3.5 sm:flex-row sm:items-center sm:justify-between"
+                    className="flex min-w-0 flex-col gap-3 py-3.5 sm:flex-row sm:items-center sm:justify-between"
                   >
-                    <div className="min-w-0 space-y-0.5">
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400">
                         <span className="font-mono tabular-nums">{item.date}</span>
                         <span aria-hidden="true">·</span>
-                        <span>{item.pillar}</span>
+                        <span className="truncate">{item.pillar}</span>
                         <span aria-hidden="true">·</span>
                         <span className="font-semibold text-slate-700 dark:text-slate-200">
                           {item.status}
@@ -251,7 +251,7 @@ export function TodayDashboard({
                     <button
                       type="button"
                       onClick={() => onOpenPackageForItem(item)}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
+                      className="inline-flex w-fit items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
                     >
                       <FileText className="h-3.5 w-3.5" />
                       <span>{hasPkg ? 'Kelola Paket' : 'Buat Paket'}</span>
@@ -263,17 +263,19 @@ export function TodayDashboard({
           )}
         </div>
 
-        <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-          <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
-            Akses Cepat Studio
-          </h3>
-          <div className="space-y-2.5">
+        <div className="min-w-0 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+          <div className="border-b border-slate-200 pb-4 dark:border-slate-800">
+            <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
+              Akses Cepat Studio
+            </h3>
+          </div>
+          <div className="divide-y divide-slate-100 dark:divide-slate-800">
             <button
               type="button"
               onClick={() => onNavigate('calendar')}
-              className="flex w-full items-center justify-between rounded-lg border border-slate-200 p-3 text-left hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/70"
+              className="flex w-full items-center justify-between gap-3 py-3.5 text-left transition-colors hover:text-rose-600 dark:hover:text-rose-400"
             >
-              <div>
+              <div className="min-w-0">
                 <p className="text-sm font-semibold text-slate-900 dark:text-white">
                   Kalender Riset Tren 7/30 Hari
                 </p>
@@ -281,14 +283,14 @@ export function TodayDashboard({
                   Anti-duplikasi & grounding Google Search
                 </p>
               </div>
-              <Sparkles className="h-4 w-4 text-rose-600 shrink-0" />
+              <Sparkles className="h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
             </button>
             <button
               type="button"
               onClick={() => onNavigate('kanban')}
-              className="flex w-full items-center justify-between rounded-lg border border-slate-200 p-3 text-left hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/70"
+              className="flex w-full items-center justify-between gap-3 py-3.5 text-left transition-colors hover:text-rose-600 dark:hover:text-rose-400"
             >
-              <div>
+              <div className="min-w-0">
                 <p className="text-sm font-semibold text-slate-900 dark:text-white">
                   Papan Kanban Produksi
                 </p>
@@ -296,14 +298,14 @@ export function TodayDashboard({
                   Pantau progres dari Ide sampai Terbit
                 </p>
               </div>
-              <ArrowRight className="h-4 w-4 text-slate-400 shrink-0" />
+              <ArrowRight className="h-4 w-4 shrink-0 text-slate-400" />
             </button>
             <button
               type="button"
               onClick={() => onNavigate('settings')}
-              className="flex w-full items-center justify-between rounded-lg border border-slate-200 p-3 text-left hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/70"
+              className="flex w-full items-center justify-between gap-3 py-3.5 text-left transition-colors hover:text-rose-600 dark:hover:text-rose-400"
             >
-              <div>
+              <div className="min-w-0">
                 <p className="text-sm font-semibold text-slate-900 dark:text-white">
                   Model & API AI Eksternal
                 </p>
@@ -311,7 +313,7 @@ export function TodayDashboard({
                   Gemini, OpenAI, NVIDIA NIM, atau Ollama
                 </p>
               </div>
-              <Cpu className="h-4 w-4 text-slate-400 shrink-0" />
+              <Cpu className="h-4 w-4 shrink-0 text-slate-400" />
             </button>
           </div>
         </div>

@@ -33,6 +33,8 @@ export function normalizeComparableSettings(settings: AppSettings) {
     ttsEngine: settings.ttsEngine || 'gemini',
     ttsModel: settings.ttsModel,
     pythonTtsLang: settings.pythonTtsLang || 'auto',
+    kokoroVoice: settings.kokoroVoice || 'auto',
+    kokoroDtype: settings.kokoroDtype || 'q8',
     externalTtsBaseUrl: settings.externalTtsBaseUrl || '',
     externalTtsApiKey: settings.externalTtsApiKey || '',
     externalTtsModel: settings.externalTtsModel || '',

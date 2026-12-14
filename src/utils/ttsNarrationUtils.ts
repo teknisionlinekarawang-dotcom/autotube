@@ -2,11 +2,16 @@ import type { AppSettings, Scene, ScriptSegment, TtsEngineId } from '../types';
 
 export type PythonTtsLang = 'auto' | 'id' | 'en' | 'ms' | 'ar' | 'ja' | 'ko';
 
+export type KokoroDtype = 'q8' | 'q4' | 'fp32';
+
 export interface ResolvedTtsEngine {
   engine: TtsEngineId;
   label: string;
   modelLabel: string;
   lang: Exclude<PythonTtsLang, 'auto'>;
+  kokoroVoice?: string;
+  kokoroDtype?: KokoroDtype;
+  edgeVoice?: string;
   externalBaseUrl?: string;
   externalApiKey?: string;
   externalModel?: string;
@@ -15,9 +20,75 @@ export interface ResolvedTtsEngine {
 
 export const TTS_ENGINE_LABELS: Record<TtsEngineId, string> = {
   gemini: 'Gemini AI TTS',
+  kokoro_js: 'Kokoro JS (Lokal Browser WASM/WebGPU)',
+  edge_tts: 'Edge Neural TTS (Multi-Bahasa · Tanpa API Key)',
   python: 'Mesin Python TTS (Python 3 + FFmpeg)',
   external: 'Server TTS Eksternal (OpenAI / Kokoro / Piper)',
 };
+
+export const KOKORO_VOICE_OPTIONS = [
+  { id: 'auto', label: 'Otomatis Ikuti Pilihan Suara' },
+  { id: 'af_heart', label: 'af_heart (Wanita · Hangat & Jelas)' },
+  { id: 'af_bella', label: 'af_bella (Wanita · Ekspresif)' },
+  { id: 'af_kore', label: 'af_kore (Wanita · Tegas)' },
+  { id: 'af_nicole', label: 'af_nicole (Wanita · Halus)' },
+  { id: 'af_sarah', label: 'af_sarah (Wanita · Dokumenter)' },
+  { id: 'am_michael', label: 'am_michael (Pria · Narator)' },
+  { id: 'am_adam', label: 'am_adam (Pria · Berat)' },
+  { id: 'am_fenrir', label: 'am_fenrir (Pria · Dramatis)' },
+  { id: 'am_puck', label: 'am_puck (Pria · Enerjik)' },
+  { id: 'bf_emma', label: 'bf_emma (Inggris UK · Wanita)' },
+  { id: 'bm_george', label: 'bm_george (Inggris UK · Pria)' },
+] as const;
+
+export function mapVoiceToKokoroId(
+  voiceName?: string,
+  preferredKokoroVoice?: string
+): string {
+  const pref = String(preferredKokoroVoice || '').trim();
+  if (pref && pref !== 'auto') return pref;
+
+  const lower = String(voiceName || '').trim().toLowerCase();
+  if (lower === 'kore') return 'af_kore';
+  if (lower === 'puck') return 'am_puck';
+  if (lower === 'charon') return 'bm_george';
+  if (lower === 'fenrir') return 'am_fenrir';
+  if (lower === 'zephyr') return 'af_heart';
+  if (lower.startsWith('af_') || lower.startsWith('am_') || lower.startsWith('bf_') || lower.startsWith('bm_')) {
+    return lower;
+  }
+  return 'af_heart';
+}
+
+export function mapVoiceToEdgeVoice(
+  lang: Exclude<PythonTtsLang, 'auto'>,
+  voiceName?: string
+): string {
+  const lower = String(voiceName || '').trim().toLowerCase();
+  const isMale = lower === 'puck' || lower === 'charon' || lower === 'fenrir';
+
+  switch (lang) {
+    case 'en':
+      return isMale ? 'en-US-GuyNeural' : 'en-US-AriaNeural';
+    case 'ms':
+      return isMale ? 'ms-MY-OsmanNeural' : 'ms-MY-YasminNeural';
+    case 'ar':
+      return isMale ? 'ar-SA-HamedNeural' : 'ar-SA-ZariyahNeural';
+    case 'ja':
+      return isMale ? 'ja-JP-KeitaNeural' : 'ja-JP-NanamiNeural';
+    case 'ko':
+      return isMale ? 'ko-KR-InJoonNeural' : 'ko-KR-SunHiNeural';
+    case 'id':
+    default:
+      return isMale ? 'id-ID-ArdiNeural' : 'id-ID-GadisNeural';
+  }
+}
+
+export function mapSpeedToFactor(speed?: string): number {
+  if (speed === 'lambat') return 0.85;
+  if (speed === 'cepat') return 1.16;
+  return 1.0;
+}
 
 export function mapChannelLanguageToTtsLang(
   channelLanguage?: string | null,
@@ -148,6 +219,30 @@ export function resolveTtsEngineConfig(
 ): ResolvedTtsEngine {
   const requestedEngine: TtsEngineId = overrideEngine || settings.ttsEngine || 'gemini';
   const lang = mapChannelLanguageToTtsLang(channelLanguage, settings.pythonTtsLang || 'auto');
+
+  if (requestedEngine === 'kokoro_js') {
+    const dtype: KokoroDtype = settings.kokoroDtype || 'q8';
+    const kokoroVoice = mapVoiceToKokoroId('Kore', settings.kokoroVoice);
+    return {
+      engine: 'kokoro_js',
+      label: TTS_ENGINE_LABELS.kokoro_js,
+      modelLabel: `Kokoro-82M (${dtype} · ${kokoroVoice})`,
+      lang,
+      kokoroVoice,
+      kokoroDtype: dtype,
+    };
+  }
+
+  if (requestedEngine === 'edge_tts') {
+    const edgeVoice = mapVoiceToEdgeVoice(lang, 'Kore');
+    return {
+      engine: 'edge_tts',
+      label: TTS_ENGINE_LABELS.edge_tts,
+      modelLabel: `Edge Neural (${edgeVoice})`,
+      lang,
+      edgeVoice,
+    };
+  }
 
   if (requestedEngine === 'python') {
     return {

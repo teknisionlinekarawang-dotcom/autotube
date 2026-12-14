@@ -198,12 +198,9 @@ export function QualityAndExportTabs({
                 <p className="rounded-lg bg-slate-50 p-3 text-xs leading-relaxed text-slate-700 dark:bg-slate-800/60 dark:text-slate-200">
                   {pkg.factCheck.summary}
                 </p>
-                <div className="space-y-2">
+                <div className="divide-y divide-slate-100 dark:divide-slate-800">
                   {pkg.factCheck.claims.map((c, idx) => (
-                    <div
-                      key={idx}
-                      className="rounded-lg border border-slate-200 p-3 text-xs dark:border-slate-800"
-                    >
+                    <div key={idx} className="py-2.5 text-xs first:pt-0 last:pb-0">
                       <p className="font-semibold text-slate-900 dark:text-white">{c.claim}</p>
                       <p className="mt-1 text-slate-500 dark:text-slate-400">
                         Status: <strong className="uppercase">{c.status}</strong> · {c.note}
@@ -357,12 +354,9 @@ export function QualityAndExportTabs({
             </div>
 
             {repurposeResult ? (
-              <div className="space-y-2.5">
+              <div className="divide-y divide-slate-100 dark:divide-slate-800">
                 {repurposeResult.ideas.map((idea, idx) => (
-                  <div
-                    key={idx}
-                    className="rounded-lg border border-slate-200 p-3 text-xs dark:border-slate-800"
-                  >
+                  <div key={idx} className="py-2.5 text-xs first:pt-0 last:pb-0">
                     <p className="font-bold text-slate-900 dark:text-white">{idea.title}</p>
                     <p className="mt-0.5 text-rose-600 dark:text-rose-400">
                       Hook: {idea.hook} ({idea.timestampRange})

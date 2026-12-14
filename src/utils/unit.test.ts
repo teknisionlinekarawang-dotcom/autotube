@@ -72,6 +72,9 @@ import {
   buildNarrationFromScript,
   cleanNarrationForSpeech,
   mapChannelLanguageToTtsLang,
+  mapSpeedToFactor,
+  mapVoiceToEdgeVoice,
+  mapVoiceToKokoroId,
   resolveTtsEngineConfig,
 } from './ttsNarrationUtils.ts';
 import {
@@ -82,7 +85,14 @@ import {
   getSmartTaskRecommendation,
   pickSmartImageModel,
   resolveSmartTaskExecutionPlan,
+  shouldFallbackToClientKokoro,
 } from './aiFallbackPlanner.ts';
+import {
+  concatFloat32WithSilence,
+  encodeFloat32PcmToWavBytes,
+  encodeFloat32PcmToWavDataUrl,
+  splitSpeechSentences,
+} from './wavEncoder.ts';
 import {
   applySubtitleCuesToScenes,
   convertUploadedSubtitleContent,
@@ -91,6 +101,14 @@ import {
   stripFileExtension,
   validateMediaFile,
 } from './mediaUploadUtils.ts';
+import {
+  buildPreviewTimeline,
+  findTimelineEntryAtTime,
+  formatTimelineClock,
+  mapTimelinePositionToFullAudioSec,
+  resolvePreviewAudioMode,
+  syncScenesDurationToMeasuredAudio,
+} from './previewTimelineUtils.ts';
 import { Type } from '@google/genai';
 
 test('formatTimestampSRT formats seconds and milliseconds cleanly', () => {
@@ -1144,5 +1162,140 @@ test('sanitizePackageBlobUrls and sanitizePackageForFirestore strip ephemeral bl
   assert.equal(firestoreSafe.scenes[0].videoUrl, undefined);
   assert.equal(firestoreSafe.audio?.fullAudioUrl, undefined);
 });
+
+test('previewTimelineUtils resolves audio modes and builds synced scene + script timelines', () => {
+  assert.equal(resolvePreviewAudioMode('none', 3, 3, true), 'none');
+  assert.equal(resolvePreviewAudioMode('auto', 2, 3, true), 'full');
+  assert.equal(resolvePreviewAudioMode('auto', 3, 3, true), 'per_scene');
+  assert.equal(resolvePreviewAudioMode('auto', 1, 3, false), 'per_scene');
+  assert.equal(resolvePreviewAudioMode('per_scene', 0, 3, true), 'full');
+  assert.equal(resolvePreviewAudioMode('full', 2, 3, false), 'per_scene');
+  assert.equal(resolvePreviewAudioMode('auto', 0, 3, false), 'none');
+
+  const demo = createDemoWorkspace();
+  const baseScenes = demo.packages[0].scenes.slice(0, 2).map((s, idx) => ({
+    ...s,
+    durationSec: idx === 0 ? 10 : 12,
+    narration: idx === 1 ? '   ' : s.narration,
+    audioUrl: idx === 0 ? 'data:audio/wav;base64,AAA' : undefined,
+  }));
+  const scriptSegs = demo.packages[0].script.segments.slice(0, 2);
+
+  const timeline = buildPreviewTimeline(baseScenes, {
+    scriptSegments: scriptSegs,
+    sceneAudioDurationsSec: [8.4, undefined],
+  });
+
+  assert.equal(timeline.synthesizedFromScript, false);
+  assert.equal(timeline.perSceneAudioCount, 1);
+  assert.equal(timeline.totalDuration, 22);
+  assert.equal(timeline.entries[0].startSec, 0);
+  assert.equal(timeline.entries[0].endSec, 10);
+  assert.equal(timeline.entries[0].audioDurationSec, 8.4);
+  assert.equal(timeline.entries[1].startSec, 10);
+  assert.equal(timeline.entries[1].endSec, 22);
+  assert.equal(timeline.entries[1].narration, scriptSegs[1].narration.trim());
+
+  const synthesized = buildPreviewTimeline([], { scriptSegments: scriptSegs });
+  assert.equal(synthesized.synthesizedFromScript, true);
+  assert.equal(synthesized.entries.length, 2);
+  assert.ok(synthesized.totalDuration >= 6);
+
+  assert.equal(findTimelineEntryAtTime(timeline.entries, 0)?.sceneIndex, 0);
+  assert.equal(findTimelineEntryAtTime(timeline.entries, 10)?.sceneIndex, 1);
+  assert.equal(findTimelineEntryAtTime(timeline.entries, 999)?.sceneIndex, 1);
+
+  assert.equal(mapTimelinePositionToFullAudioSec(11, 22, 44), 22);
+  assert.equal(mapTimelinePositionToFullAudioSec(10, 22, 22.1), 10);
+
+  const syncedPerScene = syncScenesDurationToMeasuredAudio(baseScenes, {
+    sceneAudioDurationsSec: [8.2, undefined],
+  });
+  assert.equal(syncedPerScene[0].durationSec, 9);
+  assert.equal(syncedPerScene[1].durationSec, 12);
+
+  const syncedFull = syncScenesDurationToMeasuredAudio(baseScenes, {
+    fullAudioDurationSec: 44,
+  });
+  assert.equal(syncedFull[0].durationSec + syncedFull[1].durationSec, 44);
+
+  assert.equal(formatTimelineClock(65.49), '01:05.4');
+});
+
+test('Kokoro JS & Edge Neural TTS helpers, WAV encoder, and multi-tier fallback rules work reliably', () => {
+  assert.equal(mapVoiceToKokoroId('Kore', 'auto'), 'af_kore');
+  assert.equal(mapVoiceToKokoroId('Fenrir', undefined), 'am_fenrir');
+  assert.equal(mapVoiceToKokoroId('Kore', 'af_bella'), 'af_bella');
+
+  assert.equal(mapVoiceToEdgeVoice('id', 'Kore'), 'id-ID-GadisNeural');
+  assert.equal(mapVoiceToEdgeVoice('id', 'Fenrir'), 'id-ID-ArdiNeural');
+  assert.equal(mapVoiceToEdgeVoice('en', 'Puck'), 'en-US-GuyNeural');
+  assert.equal(mapVoiceToSpeedCheck(), 0.85);
+
+  function mapVoiceToSpeedCheck() {
+    return mapSpeedToFactor('lambat');
+  }
+
+  const kokoroCfg = resolveTtsEngineConfig(
+    { ...DEFAULT_SETTINGS, ttsEngine: 'kokoro_js', kokoroDtype: 'q4', kokoroVoice: 'af_heart' },
+    'Indonesia'
+  );
+  assert.equal(kokoroCfg.engine, 'kokoro_js');
+  assert.equal(kokoroCfg.kokoroVoice, 'af_heart');
+  assert.equal(kokoroCfg.kokoroDtype, 'q4');
+
+  const edgeCfg = resolveTtsEngineConfig(
+    { ...DEFAULT_SETTINGS, ttsEngine: 'edge_tts' },
+    'Indonesia'
+  );
+  assert.equal(edgeCfg.engine, 'edge_tts');
+  assert.equal(edgeCfg.edgeVoice, 'id-ID-GadisNeural');
+
+  const chainNoGemini = buildTtsFallbackChain({
+    primaryEngine: 'gemini',
+    primaryGeminiModel: 'gemini-3.8-flash-lite-tts',
+    hasGeminiKey: false,
+    hasExternalTts: false,
+    pythonReady: true,
+    enableAutoFallback: true,
+  });
+  assert.equal(chainNoGemini[0].engine, 'python');
+
+  const edgePrimaryChain = buildTtsFallbackChain({
+    primaryEngine: 'edge_tts',
+    primaryGeminiModel: 'gemini-3.8-flash-lite-tts',
+    hasGeminiKey: false,
+    hasExternalTts: false,
+    pythonReady: true,
+    enableAutoFallback: true,
+  });
+  assert.equal(edgePrimaryChain[0].engine, 'edge_tts');
+  assert.equal(edgePrimaryChain[1].engine, 'python');
+
+  assert.equal(shouldFallbackToClientKokoro('gemini', true), true);
+  assert.equal(shouldFallbackToClientKokoro('edge_tts', true), true);
+  assert.equal(shouldFallbackToClientKokoro('kokoro_js', true), false);
+  assert.equal(shouldFallbackToClientKokoro('gemini', false), false);
+
+  const chunks = splitSpeechSentences('Kalimat pertama selesai. Kalimat kedua menyusul!', 30);
+  assert.equal(chunks.length, 2);
+
+  const merged = concatFloat32WithSilence(
+    [new Float32Array([0.5, -0.5]), new Float32Array([0.25])],
+    24000,
+    0.01
+  );
+  assert.equal(merged.length, 2 + 240 + 1);
+
+  const wavBytes = encodeFloat32PcmToWavBytes(merged, 24000);
+  assert.equal(String.fromCharCode(...wavBytes.slice(0, 4)), 'RIFF');
+  assert.equal(String.fromCharCode(...wavBytes.slice(8, 12)), 'WAVE');
+  assert.equal(wavBytes.length, 44 + merged.length * 2);
+
+  const dataUrl = encodeFloat32PcmToWavDataUrl([new Float32Array([0.1, -0.1])], 24000, 0);
+  assert.ok(dataUrl.startsWith('data:audio/wav;base64,'));
+});
+
+
 
 

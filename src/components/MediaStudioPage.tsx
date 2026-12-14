@@ -6,6 +6,10 @@ import type {
 import { MediaAndSubtitleTabs } from './package/MediaAndSubtitleTabs';
 import { VideoSlideshowPreview } from './VideoSlideshowPreview';
 import { AiStudioWorkbench } from './AiStudioWorkbench';
+import {
+  generateSRTFromScenes,
+  generateVTTFromScenes,
+} from '../utils/subtitleUtils';
 
 interface MediaStudioPageProps {
   channel?: ChannelProfile;
@@ -75,8 +79,22 @@ export function MediaStudioPage({
           <VideoSlideshowPreview
             title={pkg.selectedTitle}
             scenes={pkg.scenes}
+            scriptSegments={pkg.script.segments}
             fullAudioUrl={pkg.audio?.fullAudioUrl}
             bgmAudioUrl={pkg.audio?.bgmAudioUrl}
+            bgmTitle={pkg.audio?.bgmTitle}
+            onUpdateScenes={(nextScenes) =>
+              onUpdatePackage({
+                ...pkg,
+                scenes: nextScenes,
+                subtitles: {
+                  ...pkg.subtitles,
+                  srt: generateSRTFromScenes(nextScenes),
+                  vtt: generateVTTFromScenes(nextScenes),
+                },
+                updatedAt: new Date().toISOString(),
+              })
+            }
             onNotify={onNotify}
           />
           <MediaAndSubtitleTabs

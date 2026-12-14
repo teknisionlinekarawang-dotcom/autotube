@@ -41,7 +41,7 @@ export function TemplateLibraryView({
 
   return (
     <div className="grid gap-6 lg:grid-cols-12">
-      <div className="space-y-4 lg:col-span-7">
+      <div className="min-w-0 space-y-4 lg:col-span-7">
         <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
           Library Template Prompt & Struktur Video
         </h2>
@@ -56,13 +56,13 @@ export function TemplateLibraryView({
               className="rounded-xl border border-slate-200 bg-white p-4 space-y-2 dark:border-slate-800 dark:bg-slate-900"
             >
               <div className="flex items-start justify-between gap-2">
-                <div>
+                <div className="min-w-0">
                   <p className="text-xs font-medium text-rose-600 dark:text-rose-400">
                     {tpl.category.replace('_', ' ')}
                   </p>
                   <h3 className="text-sm font-bold text-slate-900 dark:text-white">{tpl.name}</h3>
                 </div>
-                <div className="flex items-center gap-1">
+                <div className="flex shrink-0 items-center gap-1">
                   <button
                     type="button"
                     onClick={() => {
@@ -87,7 +87,7 @@ export function TemplateLibraryView({
               {tpl.description && (
                 <p className="text-xs text-slate-500 dark:text-slate-400">{tpl.description}</p>
               )}
-              <pre className="whitespace-pre-wrap rounded-lg bg-slate-50 p-3 text-xs text-slate-700 dark:bg-slate-800/60 dark:text-slate-200">
+              <pre className="overflow-x-auto whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-3 text-xs text-slate-700 dark:bg-slate-800/60 dark:text-slate-200">
                 {tpl.content}
               </pre>
             </div>
